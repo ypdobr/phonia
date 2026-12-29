@@ -46,7 +46,7 @@ const until=(f,ms=1e9)=>new Promise(r=>{const t0=performance.now(),i=setInterval
 const SAMPLE={ton:'samples/ton.wav',frage:'samples/morgen_frage.wav',aussage:'samples/morgen_aussage.wav'}
 async function tone(){
  const st=[0,1.5,3.5,4,2,-1,-2.5];$('.lights').innerHTML=st.map(()=>'<i></i>').join('');$('.lights').classList.remove('off');B.home=318;collect=st.map((s,i)=>light(400+i*74,B.home-s*25,i))
- await gsap.to(B,{x:300,y:B.home,s:.56,duration:2.2,ease:'power2.inOut'});B.ty=B.home;B.speed=92;B.max=905;B.mode='fly';say('Mmmmmm','Lang und ruhig. Eine höhere Stimme hebt den Ballon, eine tiefere senkt ihn.')
+ await gsap.to(B,{x:300,y:B.home,s:.56,duration:2.2,ease:'power2.inOut'});B.ty=B.home;B.speed=92;B.max=905;B.mode='fly';window.phoniaSign?.('ton','🎙️ Ruhig summen: „Mmmmmm“ ↕️');say('Mmmmmm','Lang und ruhig. Eine höhere Stimme hebt den Ballon, eine tiefere senkt ihn.')
  if(demo)voice.play(SAMPLE.ton)
  let quiet=performance.now();const w=voice.on(l=>{if(l.speaking)quiet=performance.now();else if(performance.now()-quiet>7000){quiet=performance.now();say('Mmmmmm','Ich höre dich noch nicht. Bitte etwas lauter oder näher ans Mikrofon.')}})
  await until(()=>B.x>870||collect.every(l=>l.on),90000);w();await sleep(500);for(const l of collect)if(!l.on)gsap.to(l.box,{alpha:.25,duration:.6});return collect.filter(l=>l.on).length
@@ -55,7 +55,7 @@ async function fly(kind){const g=goals[kind],x0=B.x,y0=B.y,s0=B.s,p={u:0},yT=g.y
 async function sentence(goal){
  const text={frage:'Du kommst morgen?',aussage:'Du kommst morgen.'}[goal],tip={frage:'Als Frage. Am Ende geht die Stimme nach oben, zum Hügel.',aussage:'Als Aussage. Am Ende sinkt die Stimme, hinunter zum Steg.'}[goal];let tries=0
  while(true){
-  B.mode='glide';B.home=330;await gsap.to(B,{x:705,y:B.home,s:.5,duration:1.9,ease:'power2.inOut'});B.ty=B.home;B.speed=26;B.max=790;B.base=null;B.first=[];B.gain=17;B.mode='fly';gsap.to(ring[goal],{alpha:.9,duration:.8});say(text,tip)
+  B.mode='glide';B.home=330;await gsap.to(B,{x:705,y:B.home,s:.5,duration:1.9,ease:'power2.inOut'});B.ty=B.home;B.speed=26;B.max=790;B.base=null;B.first=[];B.gain=17;B.mode='fly';gsap.to(ring[goal],{alpha:.9,duration:.8});window.phoniaSign?.(goal,goal==='frage'?'🎙️ Als Frage sprechen ↗️':'🎙️ Als Aussage sprechen ↘️');say(text,tip)
   const rec=voice.listen({max:5,silence:.8,wait:12});if(demo)setTimeout(()=>voice.play(SAMPLE[Q.get('falsch')===goal&&!tries?(goal==='frage'?'aussage':'frage'):goal]),1500)
   const r=await rec;if(r.why==='abbruch')return;if(r.why!=='ok'){say(text,'Ich habe noch nichts gehört. Bitte noch einmal.');await sleep(1600);continue}
   const a=await ask('api/melodie',r.wav);window.PHONIA={last:a,goal};if(a.status!=='ok'){say(text,a.status==='zu_laut'?'Das war sehr laut. Bitte mit etwas Abstand.':'Das war sehr kurz. Bitte den ganzen Satz.');await sleep(1900);continue}

@@ -1,4 +1,4 @@
-// Unified PHONIA Scoring, 5-Dimension Style/Metrics Vector (phonia.bewertung/1), Top HUD & WaveSurfer Replay.
+// Unified PHONIA Scoring, 5-Dimension Style/Metrics Vector (phonia.bewertung/1), Clear Model-Source Attribution & Top HUD.
 import WaveSurfer from '../vendor/wavesurfer/wavesurfer.esm.js'
 import { lights } from './licht.js'
 import { mountDGSGuide, glossCardHTML } from './dgs.js'
@@ -12,10 +12,29 @@ const AXES = [
   { id: 'lautstaerke', label: 'Stimmpegel', house: 'Alle Stationen' }
 ];
 
+export function getAdminConfig() {
+  try {
+    return Object.assign({
+      passThreshold: 78,
+      nearThreshold: 52,
+      wLaute: 50,
+      wFluss: 25,
+      wMelodie: 15,
+      wPegel: 10,
+      villageTitle: 'PHONIA',
+      villageSub: 'Wohin möchtest du?',
+      dgsAuto: true,
+      dgsSpeed: 0.85
+    }, JSON.parse(localStorage.getItem('phonia.admin.cfg') || '{}'));
+  } catch {
+    return { passThreshold: 78, nearThreshold: 52, wLaute: 50, wFluss: 25, wMelodie: 15, wPegel: 10, villageTitle: 'PHONIA', villageSub: 'Wohin möchtest du?', dgsAuto: true, dgsSpeed: 0.85 };
+  }
+}
+
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, Math.round(v)));
-export const stufe = s => (s >= 78 ? 'passt' : s >= 52 ? 'fast' : 'noch nicht');
-export const stufeLabel = s => (s >= 78 ? 'Sicher erkannt' : s >= 52 ? 'Fast da' : 'Im Fokus');
-export const stufeClass = s => (s >= 78 ? 'passt' : s >= 52 ? 'fast' : 'ueben');
+export const stufe = s => { const c = getAdminConfig(); return s >= c.passThreshold ? 'passt' : s >= c.nearThreshold ? 'fast' : 'noch nicht'; };
+export const stufeLabel = s => { const c = getAdminConfig(); return s >= c.passThreshold ? 'Sicher erkannt' : s >= c.nearThreshold ? 'Fast da' : 'Im Fokus'; };
+export const stufeClass = s => { const c = getAdminConfig(); return s >= c.passThreshold ? 'passt' : s >= c.nearThreshold ? 'fast' : 'ueben'; };
 
 export function loadProfile() {
   try {
@@ -48,10 +67,7 @@ function radarSVG(axesObj) {
     const r = R * scaleFn(a, i);
     return [+(cx + Math.cos(ang) * r).toFixed(1), +(cy + Math.sin(ang) * r).toFixed(1)];
   });
-  const rings = [0.33, 0.66, 1].map(k => {
-    const p = pts(() => k).map(xy => xy.join(',')).join(' ');
-    return `<polygon points="${p}" fill="none" stroke="rgba(58,42,28,.16)" stroke-width="1"/>`;
-  }).join('');
+  const rings = [0.33, 0.66, 1].map(k => `<polygon points="${pts(() => k).map(xy => xy.join(',')).join(' ')}" fill="none" stroke="rgba(58,42,28,.16)" stroke-width="1"/>`).join('');
   const spokes = pts(() => 1).map(([x, y], i) => {
     const lbl = pts(() => 1.24)[i];
     const short = ['Laute', 'Mund', 'Melodie', 'Rhythmus', 'Pegel'][i];
@@ -71,10 +87,10 @@ export function buildBewertung({ scene, item, ebene = 'wort', metrics = [], hinw
   const active = metrics.filter(m => typeof m.score === 'number');
   const score = active.length ? clamp(active.reduce((s, m) => s + m.score * (m.weight || 1), 0) / active.reduce((s, m) => s + (m.weight || 1), 0)) : 0;
   const gewichte = {};
-  active.forEach(m => { gewichte[m.id] = +(m.weight || 1).toFixed(2); });
+  active.forEach(m => { gewichte[m.id || m.schemaId] = +(m.weight || 1).toFixed(2); });
   return {
     schema: 'phonia.bewertung/1',
-    version: '1.7',
+    version: '1.8',
     aufnahme: `${scene}_${Date.now()}`,
     item: String(item || scene),
     ebene,
@@ -92,7 +108,25 @@ export function buildBewertung({ scene, item, ebene = 'wort', metrics = [], hinw
   };
 }
 
-export function recordAttempt({ scene, title, score, axes = {}, chips = [], hint = '', formula = '', blob = null, audioUrl = null, bewertung = null }) {
+export function detectEngineSource(scene, explicitSource = '') {
+  if (explicitSource) return explicitSource;
+  try {
+    const gw = localStorage.getItem('phonia.api.gateway');
+    if (scene === 'laden' && (gw || localStorage.getItem('phonia.api.phoneme'))) return 'Team-Modell REST (CommonPhone)';
+    if ((scene === 'ballon' || scene === 'muehle') && (gw || localStorage.getItem('phonia.api.prosodie'))) return 'Team-Modell REST (Prosodie/Praat)';
+    if (scene === 'studio' && (gw || localStorage.getItem('phonia.api.mundbild'))) return 'Team-Modell REST (Mundbild)';
+  } catch {}
+  const map = {
+    laden: 'Browser-Akustik (im Admin auf Team-Server umschaltbar)',
+    ballon: 'Browser-Pitchy F0 (im Admin auf Praat-REST umschaltbar)',
+    muehle: 'Browser-Pausendetektor (im Admin umschaltbar)',
+    studio: 'Browser-MediaPipe Lippen (im Admin umschaltbar)',
+    lesebuch: 'Team-Paket v0.2.0 (CommonPhone + CARinA-50 + PanPhon)'
+  };
+  return map[scene] || 'Eingebaute Mechanik (im Admin umschaltbar)';
+}
+
+export function recordAttempt({ scene, title, score, axes = {}, chips = [], hint = '', formula = '', engineSource = '', blob = null, audioUrl = null, bewertung = null }) {
   const s = clamp(score);
   const p = loadProfile();
   for (const [k, v] of Object.entries(axes)) {
@@ -101,6 +135,7 @@ export function recordAttempt({ scene, title, score, axes = {}, chips = [], hint
       p.axes[k] = prev === null ? clamp(v) : clamp(prev * 0.35 + v * 0.65);
     }
   }
+  const sourceLabel = detectEngineSource(scene, engineSource);
   const entry = {
     t: new Date().toISOString(),
     scene,
@@ -110,6 +145,7 @@ export function recordAttempt({ scene, title, score, axes = {}, chips = [], hint
     chips,
     hint,
     formula,
+    sourceLabel,
     bewertung: bewertung || buildBewertung({ scene, item: title, metrics: [{ score: s, schemaId: 'phonemgenauigkeit' }], hinweis: hint })
   };
   p.attempts.unshift(entry);
@@ -119,6 +155,10 @@ export function recordAttempt({ scene, title, score, axes = {}, chips = [], hint
   const playSrc = blob ? (lastBlobUrl = URL.createObjectURL(blob)) : audioUrl;
   hudUpdater?.();
   showToast(entry, playSrc);
+  if (window.phoniaSignSeq) {
+    if (s >= getAdminConfig().passThreshold) window.phoniaSignSeq(['verstehen', 'gut'], 'Super! Verstanden');
+    else window.phoniaSignSeq(['wiederholen', 'sprechen'], 'Noch einmal probieren');
+  }
   return entry;
 }
 
@@ -146,7 +186,8 @@ function showToast(entry, playSrc) {
     <div class="ph-toast-metrics">
       ${entry.chips.map(([k, v]) => `<span class="ph-chip">${k}: <strong>${v}</strong></span>`).join('')}
     </div>
-    ${entry.hint ? `<div style="margin-top:7px;font:700 13px/1.3 Nunito,sans-serif;color:#5f452c">${entry.hint}</div>` : ''}
+    <div style="margin-top:6px;font:800 11.5px/1.25 Nunito,sans-serif;color:#7a5a3a">⚙️ Quelle: ${entry.sourceLabel}</div>
+    ${entry.hint ? `<div style="margin-top:5px;font:700 13px/1.3 Nunito,sans-serif;color:#5f452c">${entry.hint}</div>` : ''}
     ${playSrc ? `<div class="ph-wave-wrap">
       <button type="button" class="ph-icon-btn" id="ph-toast-play" aria-label="Aufnahme abspielen">▶</button>
       <div class="ph-wave-box" id="ph-toast-wave"></div>
@@ -194,7 +235,7 @@ export function openScoreModal(playSrc = lastBlobUrl) {
     <header>
       <div>
         <h2>Dorf-Auswertung &amp; Stil-Vektor</h2>
-        <small>Messwert-Schnittstelle phonia.bewertung/1 · ${lights()} von 19 Lichtern im Dorf aktiv</small>
+        <small>Jede Achse kann im Admin-Bereich zwischen Team-Modell (REST) und eingebauter Browser-Mechanik umgeschaltet werden</small>
       </div>
       <button type="button" class="ph-close" id="ph-sc-x" aria-label="Schließen">×</button>
     </header>
@@ -213,8 +254,8 @@ export function openScoreModal(playSrc = lastBlobUrl) {
           </div>`;
         }).join('')}
         <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-          <a class="ph-icon-btn" href="lesebuch.html${location.search.includes('demo') ? '?demo' : ''}" style="text-decoration:none">Zum Lesebuch (Text-Scoring)</a>
-          <a class="ph-icon-btn alt" href="team.html" style="text-decoration:none">Team &amp; REST-API</a>
+          <a class="ph-icon-btn" href="lesebuch.html${location.search.includes('demo') ? '?demo' : ''}" style="text-decoration:none">📖 Zum Lesebuch</a>
+          <a class="ph-icon-btn alt" href="team.html" style="text-decoration:none">⚙️ Admin &amp; Modell-Tausch</a>
           <button type="button" class="ph-icon-btn alt" id="ph-sc-reset">Verlauf leeren</button>
         </div>
       </div>
@@ -222,17 +263,13 @@ export function openScoreModal(playSrc = lastBlobUrl) {
     ${last ? `<div style="margin-top:18px;border-top:1px solid rgba(58,42,28,.12);padding-top:14px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
         <strong>Letzter Versuch: ${last.title} (${last.score}/100 · ${stufeLabel(last.score)})</strong>
-        <span style="font:700 12.5px Nunito,sans-serif;color:#785c40">${last.formula || 'Abstand auf Skala 0 bis 100 normiert'}</span>
+        <span style="font:800 12px Nunito,sans-serif;color:#8a3d20">Quelle: ${last.sourceLabel || 'Standard'}</span>
       </div>
       ${playSrc ? `<div class="ph-wave-wrap" style="margin-top:10px">
         <button type="button" class="ph-icon-btn" id="ph-mod-play">▶ Abspielen</button>
         <div class="ph-wave-box" id="ph-mod-wave"></div>
       </div>` : ''}
-      <details style="margin-top:10px;font:700 12.5px Nunito,sans-serif;color:#5c442c">
-        <summary style="cursor:pointer">JSON-Ausgabe (phonia.bewertung/1) anzeigen</summary>
-        <pre style="background:#f5ead4;padding:10px;border-radius:12px;overflow-x:auto;font-size:11.5px;color:#2b1d10">${JSON.stringify(last.bewertung, null, 2)}</pre>
-      </details>
-    </div>` : `<p style="margin:16px 0 0;font:700 14px Nunito,sans-serif;color:#785c40">Sprich ein Wort oder lies einen Satz im Lesebuch, um deinen ersten Messvektor zu füllen.</p>`}
+    </div>` : ''}
   </div>`;
   bg.querySelector('#ph-sc-x').onclick = () => { bg.hidden = true; };
   bg.querySelector('#ph-sc-reset').onclick = () => {
@@ -260,13 +297,20 @@ export function openScoreModal(playSrc = lastBlobUrl) {
 export async function mountVillageHUD(sceneKey = 'dorf') {
   if (self !== top) return null;
   if (sceneKey === 'laden') document.body.classList.add('has-shop-list');
+  const cfg = getAdminConfig();
+  if (sceneKey === 'dorf') {
+    const h1 = document.querySelector('h1');
+    if (h1 && (cfg.villageTitle || cfg.villageSub)) {
+      h1.innerHTML = `${cfg.villageTitle || 'PHONIA'}<small>${cfg.villageSub || 'Wohin möchtest du?'}</small>`;
+    }
+  }
   const guide = await mountDGSGuide(sceneKey);
   let nav = document.getElementById('ph-top-hud');
   if (!nav) {
     nav = document.createElement('nav');
     nav.id = 'ph-top-hud';
     nav.className = 'ph-hud';
-    nav.setAttribute('aria-label', 'PHONIA Werkzeuge');
+    nav.setAttribute('aria-label', 'PHONIA Steuerung');
     document.body.append(nav);
   }
   const q = location.search.includes('demo') ? '?demo' : '';
@@ -275,16 +319,15 @@ export async function mountVillageHUD(sceneKey = 'dorf') {
     const sc = overallScore(p);
     const bars = AXES.map(a => `<i style="height:${Math.max(22, p.axes[a.id] ?? 26)}%"></i>`).join('');
     nav.innerHTML = `
-      <button type="button" class="ph-pill gold" id="ph-btn-dgs" title="Anleitung in Deutscher Gebärdensprache (SignDict &amp; GebärdenSchrift)">
-        <span>🤟 Gebärden (DGS)</span>
+      <button type="button" class="ph-pill gold" id="ph-btn-dgs" title="Alle 38 DGS-Gebärdenvideos &amp; Schritt-für-Schritt-Hilfe">
+        <span>🤟 38 Gebärden</span>
       </button>
       ${sceneKey !== 'lesebuch' ? `<a class="ph-pill" href="lesebuch.html${q}" title="Lesebuch mit Wort-für-Wort-Auswertung"><span>📖 Lesebuch</span></a>` : ''}
-      <button type="button" class="ph-pill" id="ph-btn-score" title="Dorf-Score, 5D-Vektor &amp; phonia.bewertung/1">
+      <button type="button" class="ph-pill" id="ph-btn-score" title="Dorf-Score &amp; 5D-Vektor">
         <span class="ph-bars">${bars}</span>
         <span>Score <b>${sc !== null ? sc : '–'}</b></span>
-        <span style="opacity:.75">· ${lights()}/19</span>
       </button>
-      <a class="ph-pill" href="team.html" title="Team-Login &amp; REST-API Schnittstellen"><span>🔌 Team &amp; API</span></a>
+      <a class="ph-pill" href="team.html" title="Einfacher Login &amp; Admin-Steuerung (Frontend, Scoring, Backend-Modelle)"><span>⚙️ Login / Admin</span></a>
     `;
     nav.querySelector('#ph-btn-dgs').onclick = () => guide.open('anleitung');
     nav.querySelector('#ph-btn-score').onclick = () => openScoreModal();
@@ -293,28 +336,18 @@ export async function mountVillageHUD(sceneKey = 'dorf') {
   refresh();
 
   if (sceneKey === 'dorf') {
-    const tip = document.createElement('div');
-    tip.className = 'ph-house-tip';
-    tip.hidden = true;
-    document.body.append(tip);
-    const map = {
-      toShop: ['laden', 'Laden · Laute (SignDict #435)'],
-      toStudio: ['kamera', 'Fotostudio · Lippenform'],
-      toMill: ['mühle', 'Mühle · Tempo & Pausen'],
-      toBalloon: ['luftballon', 'Ballon · Tonhöhe & Frage'],
-      toBook: ['buch', 'Lesebuch · Text & Scoring']
+    const houseSeq = {
+      toShop: [['laden', 'tasse', 'sprechen'], '🏪 Laden: Wort sprechen'],
+      toStudio: [['kamera', 'mund', 'foto'], '📷 Fotostudio: Lippen rund / breit'],
+      toMill: [['wasser', 'langsam', 'pause'], '🌊 Mühle: Langsam & Pausen'],
+      toBalloon: [['stimme', 'fliegen', 'fragen'], '🎈 Ballon: Tonhöhe & Frage'],
+      toBook: [['buch', 'lesen', 'verstehen'], '📖 Lesebuch: Satz vorlesen']
     };
-    for (const [id, [gKey, text]] of Object.entries(map)) {
+    for (const [id, [seq, label]] of Object.entries(houseSeq)) {
       const a = document.getElementById(id);
       if (!a) continue;
-      a.addEventListener('mouseenter', e => {
-        tip.innerHTML = `${glossCardHTML(gKey, guide.dgs)}<div style="font:800 13.5px/1.25 Nunito,sans-serif">${text}<small style="display:block;opacity:.75;font-weight:700">DGS GebärdenSchrift</small></div>`;
-        tip.hidden = false;
-        const r = a.getBoundingClientRect();
-        tip.style.left = Math.max(12, Math.min(innerWidth - 260, r.left + r.width / 2 - 115)) + 'px';
-        tip.style.top = Math.max(12, r.top - 78) + 'px';
-      });
-      a.addEventListener('mouseleave', () => { tip.hidden = true; });
+      a.addEventListener('mouseenter', () => guide.signSequence(seq, label));
+      a.addEventListener('focus', () => guide.signSequence(seq, label));
     }
   }
   return { guide, refresh };

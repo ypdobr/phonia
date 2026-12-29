@@ -1,373 +1,394 @@
-// Team Login & REST-API Integration Hub (SHA-256 WebCrypto auth + live module connector for Phoneme, Prosody, Mouth, Corpus & Ethics).
-const SALT = 'phonia-v7-2026:';
-const ROLES = [
-  { id: 'phoneme', tab: 'phoneme', title: 'Modul Phoneme, GOP & Lautstärke', house: 'Laden & Lesebuch', hash: '028205dd3d121b56a3852bab4f116ca5ac188083ea99365f109325df16c586ac' },
-  { id: 'prosodie', tab: 'prosodie', title: 'Modul Tonhöhe, Melodie & Pausen', house: 'Ballonfahrt & Mühle', hash: '865d9764d81b88e2805ecfb457af981ea8c89f1d1eee363b246d633456140104' },
-  { id: 'mund_a', tab: 'mundbild', title: 'Modul Mundbild & Lippenkinematik A', house: 'Fotostudio', hash: '1c7f7258525a766125e1849e9335b4aa83025bda3160de82d0489a4cdc1418fc' },
-  { id: 'mund_b', tab: 'mundbild', title: 'Modul Mundbild & Visuelle Fusion B', house: 'Fotostudio', hash: '8a08a75f1c57a652e7fbb756569ab2d974881e9c4358bc5a61a64548b4993810' },
-  { id: 'korpus', tab: 'korpus', title: 'Modul Übungskorpus & Kaskade', house: 'Alle 5 Stationen', hash: '4f559513daf3ed9d53b570d92cdd9845672c1308e265e1d234d2edba0f587dc6' },
-  { id: 'ethik', tab: 'ethik', title: 'Modul Ethik, Einwilligung & Studie', house: 'Datenschutz & Löschung', hash: '12418fb105071c0fedebbfdc14d7a96f05176f95cd53c41907d90c955229ccc1' },
-  { id: 'devops', tab: 'devops', title: 'Modul Server, Docker & Betrieb', house: 'Gateway & Hosting', hash: '13975bd591fc00bdd9cb87d1376b1f82ab2ce11fe1b9c363c5f184bdf47e5e3a' },
-  { id: 'lead', tab: 'phoneme', title: 'Modul Oberfläche, Dorf & Gateway', house: 'Gesamtsystem', hash: '6776603270ce8a0ad848f055a7959eb2e0ccc3cbf23a643830bd21476a9a5cb2' }
-];
+// WordPress-style PHONIA Control Center: Simple Username + Password login, 1-click Team Model vs Built-in Mechanics switcher,
+// GUI & Exercise customizer, Scoring weight sliders, 38-video DGS SignDict manager, and live data viewer.
+import { loadDGS, videoUrl, glossCardHTML } from './dgs.js'
+import { loadProfile, getAdminConfig } from './auswertung.js'
 
-const root = document.getElementById('team-root');
+const USER_HASHES = {
+  'dda80494ed332919092d3098b262cb55e476edb3f42ae6c6a06e40c796510d25': { role: 'Administrator (Vollzugriff)', start: 'dashboard' },
+  'b889c3fd798d89f2df6c3647525215e4904197b1e5dc25bf80a911da38eaddb0': { role: 'Projektleitung UI & Feedback (Vollzugriff)', start: 'dashboard' },
+  'f68079c48220d3c3d117d3834d3994bdb42545a6d2ac0cd724dd78af7d6a88a0': { role: 'Phoneme, GOP & Lautstärke (Vollzugriff)', start: 'modules' },
+  '559747940e06e72cda4c1936dc2c67135f8732e207a55a840e51c545bd1eb036': { role: 'Tonhöhe, Pitch & Prosodie (Vollzugriff)', start: 'modules' },
+  'a6971bbba071ed7359825714108fd84021fd7d428bb6f7ca8e2176198c98340a': { role: 'Tonhöhe, Pitch & Prosodie (Vollzugriff)', start: 'modules' },
+  '93a48fa4b035642ef9776878b5274012d2a4b2c765fbbcb04f29a50230b100f6': { role: 'Mundbild & Lippenkinematik (Vollzugriff)', start: 'modules' },
+  '6c8396521651c8d96ccd4e4c5acbd8af378fcd2008cd817a2dd158f0526a8b4b': { role: 'Mundbild & Lippenkinematik (Vollzugriff)', start: 'modules' },
+  '98926b62d172899f025c696dbd766d0e86464bed6eeafbc0f2e19dfae358dac2': { role: 'Mundbild & Visuelle Fusion (Vollzugriff)', start: 'modules' },
+  'c563c2e0a53dc86361597ca60fd19780c6f8dfd1b2377e11dd572a2f4fd5acbd': { role: 'Übungskorpus & Lesebuch (Vollzugriff)', start: 'gui' },
+  '0069bef26ac60f2fd5789713202bc0ddc901c87cdd1b0eea54bfdf1a158a0d84': { role: 'Ethik, Studie & Datenschutz (Vollzugriff)', start: 'data' },
+  'b9324b7742f1ed611f94717f31ddc643f7ef957de1b9fe4bf29d9290a086094f': { role: 'Ethik, Studie & Datenschutz (Vollzugriff)', start: 'data' },
+  'd207b725e83e04e836a0c0590b2dcf4474f4d63242e960ede98f1fd8b3e80094': { role: 'Server & Betrieb (Vollzugriff)', start: 'modules' },
+  '37ac6e5186812ec695f9065b6c41789e45b4271800f6db83c23bdf8952ee7828': { role: 'Betreuung & Gebärdensprache (Vollzugriff)', start: 'dgs' },
+  '2c0cf589c2e540a4e1a5e6ec8dc590ca67758250f1122f16994969ef1ed0d1a1': { role: 'Betreuung & Gesamtsystem (Vollzugriff)', start: 'dashboard' },
+  '114f5db0428d065648d3a37fb96b0eb04f2dbe13890d3f06590f57b012219099': { role: 'PHONIA Team-Zugang (Vollzugriff)', start: 'dashboard' }
+};
+
+const root = document.getElementById('admin-root');
 const SESSION_KEY = 'phonia.team.session';
 
-async function sha256Hex(str) {
+async function sha256(str) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
   return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 }
 
-function getSavedSession() {
-  try { return JSON.parse(sessionStorage.getItem(SESSION_KEY) || localStorage.getItem(SESSION_KEY) || 'null'); } catch { return null; }
-}
-
-function getUrl(key, def = '') {
-  try { return localStorage.getItem('phonia.api.' + key) || def; } catch { return def; }
-}
-
-function setUrl(key, val) {
+const getApi = k => { try { return localStorage.getItem('phonia.api.' + k) || ''; } catch { return ''; } };
+const setApi = (k, v) => {
   try {
-    const clean = (val || '').trim().replace(/\/+$/, '');
-    if (clean) localStorage.setItem('phonia.api.' + key, clean);
-    else localStorage.removeItem('phonia.api.' + key);
+    const c = (v || '').trim().replace(/\/+$/, '');
+    if (c) localStorage.setItem('phonia.api.' + k, c);
+    else localStorage.removeItem('phonia.api.' + k);
   } catch {}
-}
+};
+const saveCfg = obj => {
+  const cur = getAdminConfig();
+  localStorage.setItem('phonia.admin.cfg', JSON.stringify(Object.assign(cur, obj)));
+};
 
 function renderLogin(err = '') {
   root.innerHTML = `
-    <div class="login-box">
-      <span class="ph-badge fast">PHONIA Integrations-Portal · v7</span>
-      <h1 style="font:650 34px/1.1 Fraunces,serif;margin:12px 0 8px">Team-Zugang &amp; REST-API</h1>
-      <p style="font:700 15px/1.4 Nunito,sans-serif;color:#684e34;margin:0 0 18px">
-        Melde dich mit deinem Modul-Zugangscode an, um deinen eigenen REST-Endpunkt (Phoneme, Pitch/Prosodie, Mundbild, Korpus oder Gateway) direkt mit dem Dorf und dem Lesebuch zu verbinden und live zu testen.
-      </p>
-      <form id="login-form" style="display:flex;flex-direction:column;gap:12px">
-        <input class="inp" id="code-inp" type="password" autocomplete="current-password" placeholder="Zugangscode (z. B. PHONIA-XXXX-0000)" required>
-        ${err ? `<div style="color:#9e2f12;font:800 13.5px Nunito,sans-serif">${err}</div>` : ''}
-        <button class="btn" type="submit" style="width:100%">Anmelden &amp; Schnittstellen öffnen</button>
-      </form>
-      <p style="font:700 12.5px/1.4 Nunito,sans-serif;color:#826548;margin-top:16px">
-        Prüfung erfolgt lokal per SHA-256 (WebCrypto) sowie per Header <code>X-Phonia-Key</code> am FastAPI-Gateway. Keine Klartext-Daten im öffentlichen Repository.
-      </p>
+    <div class="wp-login-bg">
+      <div class="wp-login-card">
+        <div style="text-align:center;margin-bottom:18px">
+          <span class="wp-tag own">PHONIA Control Center</span>
+          <h1 style="font:650 32px/1.1 Fraunces,serif;margin:10px 0 6px">Anmelden</h1>
+          <p style="font:700 14px/1.35 Nunito,sans-serif;color:#6c5238;margin:0">Ein Login für Oberfläche, Übungen, Gebärden, Scoring und Backend-Module.</p>
+        </div>
+        <form id="wp-form" style="display:flex;flex-direction:column;gap:12px">
+          <div>
+            <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:4px">Benutzername (Vorname oder <code>admin</code>)</label>
+            <input class="wp-inp" id="wp-user" type="text" autocomplete="username" placeholder="z. B. admin" required>
+          </div>
+          <div>
+            <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:4px">Passwort</label>
+            <input class="wp-inp" id="wp-pass" type="password" autocomplete="current-password" placeholder="Passwort eingeben" required>
+          </div>
+          ${err ? `<div style="background:#fae0d6;color:#8a2c10;padding:9px 12px;border-radius:10px;font:800 13px Nunito,sans-serif">${err}</div>` : ''}
+          <button type="submit" class="btn" style="width:100%;margin-top:4px">Anmelden</button>
+        </form>
+        <div style="text-align:center;margin-top:16px">
+          <a href="index.html" style="color:#6c5238;font:800 13.5px Nunito,sans-serif;text-decoration:none">← Zurück ins Dorf</a>
+        </div>
+      </div>
     </div>
   `;
-  root.querySelector('#login-form').onsubmit = async e => {
+  root.querySelector('#wp-form').onsubmit = async e => {
     e.preventDefault();
-    const code = root.querySelector('#code-inp').value.trim().toUpperCase();
-    const h = await sha256Hex(SALT + code);
-    const role = ROLES.find(r => r.hash === h);
-    if (!role) return renderLogin('Zugangscode nicht erkannt. Bitte Großschreibung und Bindestriche prüfen.');
-    const sess = { roleId: role.id, title: role.title, house: role.house, tab: role.tab, keyHash: h.slice(0, 24) };
-    try { localStorage.setItem(SESSION_KEY, JSON.stringify(sess)); } catch {}
-    renderHub(sess);
+    const u = root.querySelector('#wp-user').value.trim().toLowerCase();
+    const p = root.querySelector('#wp-pass').value.trim().toLowerCase().replace(/!+$/, '');
+    const digest = await sha256(`phonia-wp:${u}:${p}`);
+    const hit = USER_HASHES[digest];
+    if (!hit) return renderLogin('Benutzername oder Passwort stimmt nicht.');
+    const sess = { role: hit.role, page: hit.start, userDisplay: u[0].toUpperCase() + u.slice(1) };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+    renderAdmin(sess);
   };
 }
 
-function renderHub(sess) {
-  let activeTab = sess.tab || 'phoneme';
+async function renderAdmin(sess) {
+  let page = sess.page || 'dashboard';
+  const dgs = await loadDGS();
+
+  function flash(msg) {
+    const n = root.querySelector('#wp-notice');
+    if (!n) return;
+    n.textContent = '✓ ' + msg;
+    n.classList.add('on');
+    setTimeout(() => n.classList.remove('on'), 3500);
+  }
 
   function draw() {
-    const gw = getUrl('gateway', '');
-    const ph = getUrl('phoneme', 'http://localhost:8000');
-    const pr = getUrl('prosodie', 'http://localhost:8001');
-    const mu = getUrl('mundbild', 'http://localhost:8002');
+    const cfg = getAdminConfig();
+    const phUrl = getApi('phoneme');
+    const prUrl = getApi('prosodie');
+    const muUrl = getApi('mundbild');
+    const gwUrl = getApi('gateway');
+    const prof = loadProfile();
 
-    const tabContent = {
-      phoneme: `
-        <div class="box">
-          <h3>1. Phoneme, GOP-SF, Pausen &amp; Lautstärke (Laden + Lesebuch)</h3>
-          <p>Kompatibel mit dem Analyse-Paket <code>v0.2.0</code> (<code>POST /analyse</code>, <code>GET /health</code>, <code>GET /version</code>) ohne jede Änderung am Analyse-Code.</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-            <input class="inp" id="url-phoneme" value="${ph}" placeholder="http://localhost:8000" style="flex:1;min-width:220px">
-            <button type="button" class="ph-icon-btn" id="save-phoneme">URL speichern &amp; verbinden</button>
-            <button type="button" class="ph-icon-btn alt" id="test-phoneme">▶ Test mit tasche.wav</button>
+    const menus = [
+      ['dashboard', '📊 Übersicht'],
+      ['modules', '🔌 Modelle & Backend'],
+      ['scoring', '⚖️ Scoring & Regeln'],
+      ['gui', '🎨 Oberfläche & Texte'],
+      ['dgs', '🤟 Gebärdensprache (38)'],
+      ['data', '📁 Messwerte & Reset']
+    ];
+
+    let body = '';
+    if (page === 'dashboard') {
+      body = `
+        <div class="wp-cards">
+          <div class="wp-card">
+            <span class="wp-tag team">Sofort spielbar</span>
+            <h3 style="margin-top:8px">5 Stationen im Dorf</h3>
+            <p>Alle Spiele zeigen jetzt automatisch den Live-Gebärdensprach-Video-Begleiter unten im Bild sowie den 0–100 Score.</p>
+            <div style="display:flex;gap:7px;flex-wrap:wrap">
+              <a class="wp-btn gold" href="index.html">🏡 Dorf</a>
+              <a class="wp-btn gold" href="lesebuch.html">📖 Lesebuch</a>
+              <a class="wp-btn light" href="laden.html?demo">🏪 Laden (Demo)</a>
+              <a class="wp-btn light" href="ballon.html?demo">🎈 Ballon (Demo)</a>
+              <a class="wp-btn light" href="muehle.html?demo">🌊 Mühle (Demo)</a>
+              <a class="wp-btn light" href="studio.html?demo">📷 Studio (Demo)</a>
+            </div>
           </div>
-          <p style="margin:6px 0 4px"><strong>Falls dein lokaler FastAPI-Server separat läuft, erlaube Browser-Zugriff (CORS) in 3 Zeilen:</strong></p>
-          <pre class="code">from fastapi.middleware.cors import CORSMiddleware
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
-# Start: uvicorn api.server:app --host 0.0.0.0 --port 8000 --workers 1</pre>
-          <pre class="code">curl -F datei=@tasche.wav -F "text=Tasche" -F modelle=CommonPhone http://localhost:8000/analyse</pre>
-          <div class="out-log" id="log-out">Bereit. Klicke auf „Test mit tasche.wav“, um deinen Endpunkt live vom Browser aus aufzurufen.</div>
-        </div>`,
-      prosodie: `
-        <div class="box">
-          <h3>2. Pitch / F0-Verlauf, Satzmelodie &amp; Pausen (Ballonfahrt + Mühle)</h3>
-          <p>REST-Vertrag für die Pitch- und Prosodie-Erkennung (Praat / Parselmouth). Sobald deine URL gesetzt ist, nutzt das Dorf deinen Endpunkt für Frage/Aussage, Stimmkorridor und Pausen.</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-            <input class="inp" id="url-prosodie" value="${pr}" placeholder="http://localhost:8001" style="flex:1;min-width:220px">
-            <button type="button" class="ph-icon-btn" id="save-prosodie">URL speichern &amp; verbinden</button>
-            <button type="button" class="ph-icon-btn alt" id="test-prosodie">▶ Test mit morgen_frage.wav</button>
+          <div class="wp-card">
+            <span class="wp-tag ${phUrl || gwUrl ? 'team' : 'own'}">Transparente Herkunft</span>
+            <h3 style="margin-top:8px">Welches Modell rechnet gerade?</h3>
+            <p style="margin-bottom:8px">Du siehst auf jeder Auswertung offen, ob ein Team-Modell oder unsere eingebaute Browser-Mechanik rechnet:</p>
+            <div style="font:700 13px/1.6 Nunito,sans-serif">
+              • <strong>Lesebuch-Aufnahmen:</strong> <span class="wp-tag team">Team-Modell v0.2.0 (CommonPhone + PanPhon)</span><br>
+              • <strong>Laden (Live-Mikro):</strong> <span class="wp-tag ${phUrl || gwUrl ? 'team' : 'own'}">${phUrl || gwUrl ? 'Team REST-Server' : 'Eingebaute Browser-Akustik'}</span><br>
+              • <strong>Ballon &amp; Mühle:</strong> <span class="wp-tag ${prUrl || gwUrl ? 'team' : 'own'}">${prUrl || gwUrl ? 'Team REST-Server (Praat)' : 'Eingebaute Browser-Mechanik (Pitchy)'}</span><br>
+              • <strong>Fotostudio:</strong> <span class="wp-tag ${muUrl || gwUrl ? 'team' : 'own'}">${muUrl || gwUrl ? 'Team REST-Server' : 'Eingebaute Kamera-Mechanik (MediaPipe)'}</span>
+            </div>
+            <button type="button" class="wp-btn" style="margin-top:12px" id="go-mods">Modelle mit 1 Klick umschalten →</button>
           </div>
-          <p style="margin:6px 0 4px"><strong>Fertige FastAPI-Vorlage (<code>POST /prosodie</code> &amp; <code>GET /health</code>):</strong></p>
-          <pre class="code">from fastapi import FastAPI, File, Form, UploadFile
-from fastapi.middleware.cors import CORSMiddleware
-import io, numpy as np, parselmouth as pm, soundfile as sf
-
-app = FastAPI()
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
-
-@app.get("/health")
-def health(): return {"status": "ok", "modul": "prosodie", "version": "1.0"}
-
-@app.post("/prosodie")
-async def prosodie(datei: UploadFile = File(...), text: str = Form("")):
-    x, sr = sf.read(io.BytesIO(await datei.read()))
-    if x.ndim > 1: x = x.mean(axis=1)
-    snd = pm.Sound(x.astype(np.float64), sampling_frequency=sr)
-    pitch = snd.to_pitch(time_step=0.01, pitch_floor=70, pitch_ceiling=500)
-    f0 = pitch.selected_array["frequency"]
-    voiced = f0[f0 > 0]
-    if len(voiced) < 6: return {"status": "kurz"}
-    mid = float(np.median(voiced[int(len(voiced)*0.45):int(len(voiced)*0.72)]))
-    end = float(np.median(voiced[int(len(voiced)*0.83):]))
-    move_st = round(float(12 * np.log2(end / mid)), 2)
-    return {
-        "status": "ok",
-        "dt_s": 0.01,
-        "f0_hz": [round(float(v), 1) if v > 0 else None for v in f0[::2]],
-        "median_hz": round(float(np.median(voiced)), 1),
-        "spanne_st": round(float(12 * np.log2(np.percentile(voiced, 95) / np.percentile(voiced, 5))), 1),
-        "endbewegung_st": move_st,
-        "satzart": "frage" if move_st >= 2.0 else ("aussage" if move_st <= -1.5 else "offen")
-    }</pre>
-          <div class="out-log" id="log-out">Bereit für Live-Test gegen /prosodie oder Gateway /api/v1/prosodie.</div>
-        </div>`,
-      mundbild: `
-        <div class="box">
-          <h3>3. Mundbild, Lippenkinematik &amp; Viseme (Fotostudio)</h3>
-          <p>REST-Vertrag gemäß <code>phonia.messwerte/1</code> (<code>ok_mundbild</code>): Nimmt normierte Lippen-Zeitreihen (Öffnung 13–14 / Augen 33–263, Breite 61–291 / Augen 33–263) oder Video entgegen.</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-            <input class="inp" id="url-mundbild" value="${mu}" placeholder="http://localhost:8002" style="flex:1;min-width:220px">
-            <button type="button" class="ph-icon-btn" id="save-mundbild">URL speichern &amp; verbinden</button>
-            <button type="button" class="ph-icon-btn alt" id="test-mundbild">▶ Test Lippen-Zeitreihe senden</button>
+        </div>`;
+    } else if (page === 'modules') {
+      const modCard = (key, title, who, ownDesc, placeholder, curVal) => `
+        <div class="wp-card" data-mcard="${key}">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span class="wp-tag ${curVal ? 'team' : 'own'}">${curVal ? 'Aktiv: Team REST-Modell' : 'Aktiv: Eingebaute Mechanik'}</span>
+            <small style="font:800 12px Nunito,sans-serif;color:#7a5c3e">${who}</small>
           </div>
-          <pre class="code"># POST /mundbild  (application/json)
-# Request:
-{
-  "ziel_wort": "Tür",
-  "oeffnung": {"t0": 0.0, "dt": 0.033, "werte": [0.06, 0.11, 0.14, 0.12, 0.07]},
-  "breite":   {"t0": 0.0, "dt": 0.033, "werte": [0.51, 0.44, 0.41, 0.42, 0.50]}
-}
-# Response:
-{
-  "status": "ok",
-  "form": "rund",          // "rund" | "breit" | "fast"
-  "rundung_score": 0.82,   // 0..1
-  "visem": "y_rund",
-  "konfidenz": 0.91
-}</pre>
-          <div class="out-log" id="log-out">Bereit für Live-Test gegen /mundbild oder Gateway /api/v1/mundbild.</div>
-        </div>`,
-      korpus: `
-        <div class="box">
-          <h3>4. Übungskorpus (150 Items) &amp; Adaptive Kaskade</h3>
-          <p>Zuordnung der 5 Trainingsbereiche in 3 Stufen zu den Häusern im Dorf sowie der gemeinsamen Bewertungsschicht <code>phonia.bewertung/1</code>:</p>
-          <pre class="code">1. Phonemerkennung (Stufe 1–3 + PLAKSS)  -> Der Laden (laden.html) &amp; Das Lesebuch (lesebuch.html)
-2. Pitcherkennung  (Stufe 1–3, F0)       -> Die Ballonfahrt (ballon.html) &amp; Das Lesebuch
-3. Lautstärke      (Stufe 1–3, dBFS)     -> Ballon-Flamme, Dachs-Distanz &amp; Lesebuch
-4. Mundbild        (i/ü, e/ö, Rundung)   -> Das Fotostudio (studio.html)
-5. Sprechrhythmus  (Pausen | &amp; Tempo)    -> Die Mühle (muehle.html) &amp; Das Lesebuch
-6. Adaptive Kaskade (Satz -> Wort -> Laut)-> Klick auf markiertes Wort im Lesebuch springt direkt ins Übungshaus</pre>
-        </div>`,
-      ethik: `
-        <div class="box">
-          <h3>5. Ethik-Auflagen (Pilotstudie n = 15, Art. 9 DSGVO) &amp; Datenlöschung</h3>
-          <p>Standardmäßig arbeitet PHONIA komplett zustandslos (keine Speicherung von Audio oder Kamera). Für Studien-Sitzungen erfasst <code>POST /api/v1/consent</code> ausschließlich pseudonymisierte Metadaten (Altersklasse, Ursache, Schweregrad, Hilfsmittel) und erlaubt jederzeit das sofortige Löschen über <code>DELETE /api/v1/session/{id}</code>.</p>
+          <h3>${title}</h3>
+          <p>${ownDesc}</p>
+          <div class="wp-switch-row">
+            <button type="button" class="wp-mode-btn ${!curVal ? 'on' : ''}" data-setmode="own" data-k="${key}">✓ Eingebaute Browser-Mechanik</button>
+            <button type="button" class="wp-mode-btn ${curVal ? 'on' : ''}" data-setmode="team" data-k="${key}">🔌 Team-Modell (REST-URL)</button>
+          </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button type="button" class="ph-icon-btn" id="btn-purge-local">🗑️ Alle lokalen Browser-Messwerte sofort löschen</button>
+            <input class="wp-inp" id="inp-${key}" value="${curVal}" placeholder="${placeholder}" style="flex:1;min-width:200px">
+            <button type="button" class="wp-btn green" data-saveurl="${key}">Aktivieren</button>
+            <button type="button" class="wp-btn light" data-pingurl="${key}">Prüfen</button>
           </div>
-          <div class="out-log" id="log-out">Keine personenbezogenen Aufnahmen gespeichert.</div>
-        </div>`,
-      devops: `
-        <div class="box">
-          <h3>6. Unified PHONIA Gateway &amp; Docker-Deployment (Hetzner DE / Hostinger)</h3>
-          <p>Im Ordner <code>deploy/</code> liegen <code>Dockerfile</code>, <code>docker-compose.yml</code> und <code>Caddyfile</code> (automatisches HTTPS) für einen deutschen Server (z. B. Hetzner Cloud CX32 mit 8 GB RAM in Nürnberg/Falkenstein für CommonPhone).</p>
-          <pre class="code"># Lokal oder auf dem Server starten:
-docker compose -f deploy/docker-compose.yml up -d --build
+          <div id="res-${key}" style="font:700 12px/1.35 Nunito,sans-serif;color:#5f462d;margin-top:7px"></div>
+        </div>`;
 
-# Endpunkte des Unified Gateways (r7_app/server.py):
-GET  /api/v1/health          # Status aller angebundenen Module
-POST /api/v1/auth/login      # Token-Prüfung (X-Phonia-Key)
-POST /api/v1/analyse         # Phoneme, GOP-SF, CARinA-50, PanPhon, Pausen, Pegel
-POST /api/v1/prosodie        # Pitch F0 &amp; Satzmelodie (Proxy oder Praat-Fallback)
-POST /api/v1/mundbild        # Lippenkinematik (Proxy oder Geometrie-Fallback)
-POST /api/v1/consent         # Pseudonymisierte Studien-Metadaten (n=15)
-DELETE /api/v1/session/{id}  # Sofortige vollständige Löschung</pre>
-        </div>`
-    };
+      body = `
+        <p style="font:700 14.5px/1.45 Nunito,sans-serif;color:#5e4730;margin:0 0 16px">
+          Hier kann jedes Teammitglied sein eigenes Backend-Modell per URL einklinken oder jederzeit mit einem Klick auf unsere eingebaute Browser-Mechanik zurückschalten. Kein Code-Umbau nötig.
+        </p>
+        <div class="wp-cards">
+          ${modCard('phoneme', '1. Phoneme, GOP & Lautstärke', 'Laden & Lesebuch (/analyse)', 'Eingebaut: Vorberechnete CommonPhone-v0.2.0-Daten im Lesebuch + WebAudio-Sibilanten-Erkennung im Laden.', 'z. B. http://localhost:8000', phUrl)}
+          ${modCard('prosodie', '2. Tonhöhe (Pitch F0) & Pausen', 'Ballon & Mühle (/prosodie)', 'Eingebaut: Echtzeit-Grundfrequenz (Pitchy, 47/48 Übereinstimmung mit Praat) + 0.38s-Pausendetektor.', 'z. B. http://localhost:8001', prUrl)}
+          ${modCard('mundbild', '3. Mundbild & Lippenform', 'Fotostudio (/mundbild)', 'Eingebaut: Lokaler MediaPipe Face Landmarker im Browser (Rundung ü/ö gegen Spreizung i/e).', 'z. B. http://localhost:8002', muUrl)}
+          ${modCard('gateway', '4. Komplettes PHONIA-Gateway', 'Alle Stationen zusammen', 'Optional: Verbindet alle Spiele gleichzeitig mit einem gemeinsamen Python/Docker-Server.', 'z. B. http://localhost:8797', gwUrl)}
+        </div>`;
+    } else if (page === 'scoring') {
+      body = `
+        <div class="wp-card">
+          <h3>Bewertungs-Gewichte &amp; Schwellenwerte (0–100 Score)</h3>
+          <p>Lege fest, ab welcher Punktzahl ein Versuch als „Sicher erkannt“ gilt und wie das Lesebuch die Teilwerte gewichtet.</p>
+          <div class="wp-slider-row">
+            <span>Schwelle „Sicher erkannt“</span>
+            <input type="range" min="60" max="95" value="${cfg.passThreshold}" id="sl-pass">
+            <strong id="v-pass">${cfg.passThreshold} Pkt</strong>
+          </div>
+          <div class="wp-slider-row">
+            <span>Schwelle „Fast da“</span>
+            <input type="range" min="35" max="75" value="${cfg.nearThreshold}" id="sl-near">
+            <strong id="v-near">${cfg.nearThreshold} Pkt</strong>
+          </div>
+          <div class="wp-slider-row">
+            <span>Gewicht Lautgenauigkeit</span>
+            <input type="range" min="20" max="80" value="${cfg.wLaute}" id="sl-wl">
+            <strong id="v-wl">${cfg.wLaute} %</strong>
+          </div>
+          <div class="wp-slider-row">
+            <span>Gewicht Sprechfluss &amp; Pausen</span>
+            <input type="range" min="5" max="50" value="${cfg.wFluss}" id="sl-wf">
+            <strong id="v-wf">${cfg.wFluss} %</strong>
+          </div>
+          <button type="button" class="wp-btn green" id="btn-save-scoring">Regeln speichern &amp; sofort anwenden</button>
+        </div>`;
+    } else if (page === 'gui') {
+      body = `
+        <div class="wp-card">
+          <h3>Startbildschirm &amp; Visuelle Führung</h3>
+          <p>Passe Titel und Untertitel des Dorfs sowie die Standard-Einstellungen für den Gebärden-Begleiter ohne Code an.</p>
+          <div style="display:grid;gap:12px;max-width:540px">
+            <div>
+              <label style="font:800 13px Nunito,sans-serif">Dorf-Haupttitel</label>
+              <input class="wp-inp" id="gui-title" value="${cfg.villageTitle}">
+            </div>
+            <div>
+              <label style="font:800 13px Nunito,sans-serif">Untertitel</label>
+              <input class="wp-inp" id="gui-sub" value="${cfg.villageSub}">
+            </div>
+            <label style="display:flex;align-items:center;gap:10px;font:800 14px Nunito,sans-serif;cursor:pointer">
+              <input type="checkbox" id="gui-dgs" ${cfg.dgsAuto !== false ? 'checked' : ''} style="width:18px;height:18px">
+              Gebärdensprach-Video-Coach (DGS) automatisch auf allen Seiten einblenden
+            </label>
+            <div>
+              <label style="font:800 13px Nunito,sans-serif">Standard-Tempo der Gebärdenvideos</label>
+              <select class="wp-inp" id="gui-spd">
+                <option value="0.85" ${+cfg.dgsSpeed === 0.85 ? 'selected' : ''}>Ruhig &amp; gut lesbar (0.85×)</option>
+                <option value="0.5" ${+cfg.dgsSpeed === 0.5 ? 'selected' : ''}>Zeitlupe zum Mitlernen (0.5×)</option>
+                <option value="1" ${+cfg.dgsSpeed === 1 ? 'selected' : ''}>Originaltempo (1.0×)</option>
+              </select>
+            </div>
+            <button type="button" class="wp-btn green" id="btn-save-gui">Oberfläche speichern</button>
+          </div>
+        </div>`;
+    } else if (page === 'dgs') {
+      const vids = Object.entries(dgs.videos);
+      body = `
+        <div class="wp-card">
+          <h3>Eingebaute DGS-Gebärden-Bibliothek (${vids.length} echte Videos + ${Object.keys(dgs.fsw).length} GebärdenSchrift-Zeichen)</h3>
+          <p>Klicke auf eine Gebärde, um das Video sofort in der Vorschau abzuspielen. Alle Videos liegen lokal im Projekt (SignDict.org).</p>
+          <div style="display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:18px;align-items:start">
+            <div style="background:#1c130c;border-radius:18px;overflow:hidden;color:#fff6e6">
+              <video id="adm-dgs-v" src="${videoUrl(vids[0][1].file)}" autoplay loop muted playsinline style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block"></video>
+              <div style="padding:10px 12px;font:800 13.5px Nunito,sans-serif" id="adm-dgs-cap">${vids[0][1].word} (SignDict #${vids[0][1].id})</div>
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:7px">
+              ${vids.map(([k, v]) => `<button type="button" class="wp-btn light" data-playv="${k}" style="padding:7px 12px;font-size:13px">${v.word}</button>`).join('')}
+            </div>
+          </div>
+        </div>`;
+    } else if (page === 'data') {
+      body = `
+        <div class="wp-card">
+          <h3>Gespeicherte Versuche &amp; Datenschutz-Reset</h3>
+          <p>Aktuell lokal gespeicherte Übungsversuche in diesem Browser: <strong>${prof.attempts.length}</strong></p>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+            <button type="button" class="wp-btn" id="btn-export">📥 Als JSON exportieren</button>
+            <button type="button" class="wp-btn light" id="btn-wipe">🗑️ Alle lokalen Spielstände &amp; Scores zurücksetzen</button>
+          </div>
+          <pre style="background:#23180f;color:#fbead1;padding:12px;border-radius:14px;max-height:280px;overflow:auto;font-size:12px">${JSON.stringify(prof.attempts.slice(0, 5), null, 2)}</pre>
+        </div>`;
+    }
 
     root.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:14px;flex-wrap:wrap;border-bottom:1px solid rgba(58,42,28,.14);padding-bottom:16px">
-        <div>
-          <span class="ph-badge passt">Angemeldet · ${sess.title}</span>
-          <h1 style="font:650 30px/1.12 Fraunces,serif;margin:8px 0 4px">PHONIA REST-Integrationszentrale</h1>
-          <small style="font:700 14px Nunito,sans-serif;color:#75583c">Zielstation im Dorf: ${sess.house}</small>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <a class="ph-icon-btn" href="lesebuch.html" style="text-decoration:none">📖 Lesebuch öffnen</a>
-          <a class="ph-icon-btn alt" href="index.html" style="text-decoration:none">🏡 Zum Dorf</a>
-          <button type="button" class="ph-icon-btn alt" id="btn-logout">Abmelden</button>
-        </div>
+      <div class="wp-shell">
+        <aside class="wp-side">
+          <div class="wp-brand">
+            <b>PHONIA</b>
+            <small>Angemeldet: ${sess.userDisplay}<br>${sess.role}</small>
+          </div>
+          <nav class="wp-nav">
+            ${menus.map(([id, lbl]) => `<button type="button" class="${page === id ? 'on' : ''}" data-nav="${id}">${lbl}</button>`).join('')}
+          </nav>
+          <div style="margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:7px">
+            <a class="wp-btn gold" href="index.html" style="justify-content:center">🏡 Zur Live-App</a>
+            <button type="button" class="wp-btn light" id="wp-logout" style="justify-content:center">Abmelden</button>
+          </div>
+        </aside>
+        <main class="wp-main">
+          <div class="wp-top">
+            <h1>${menus.find(m => m[0] === page)?.[1] || 'Übersicht'}</h1>
+            <a class="wp-btn gold" href="lesebuch.html">📖 Lesebuch öffnen</a>
+          </div>
+          <div class="wp-notice" id="wp-notice"></div>
+          ${body}
+        </main>
       </div>
-
-      <div class="box" style="margin-top:16px">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
-          <strong>Zentrales PHONIA Gateway (optional, verbindet alle Spiele gleichzeitig):</strong>
-          <span id="gw-status" style="font:800 13px Nunito,sans-serif"><i class="status-dot"></i>Prüfe …</span>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
-          <input class="inp" id="url-gateway" value="${gw}" placeholder="Leer = gleicher Host oder Browser-Modus · z. B. http://localhost:8797 oder https://phonia-api.example.de" style="flex:1;min-width:240px">
-          <button type="button" class="ph-icon-btn" id="save-gateway">Gateway setzen &amp; prüfen</button>
-          <button type="button" class="ph-icon-btn alt" id="clear-gateway">Auf Browser-Modus zurücksetzen</button>
-        </div>
-      </div>
-
-      <div class="ph-tabs" style="margin-top:16px">
-        <button type="button" class="ph-tab ${activeTab === 'phoneme' ? 'on' : ''}" data-t="phoneme">1 · Phoneme &amp; GOP</button>
-        <button type="button" class="ph-tab ${activeTab === 'prosodie' ? 'on' : ''}" data-t="prosodie">2 · Pitch &amp; Prosodie</button>
-        <button type="button" class="ph-tab ${activeTab === 'mundbild' ? 'on' : ''}" data-t="mundbild">3 · Mundbild &amp; Lippen</button>
-        <button type="button" class="ph-tab ${activeTab === 'korpus' ? 'on' : ''}" data-t="korpus">4 · Übungskorpus</button>
-        <button type="button" class="ph-tab ${activeTab === 'ethik' ? 'on' : ''}" data-t="ethik">5 · Ethik &amp; Löschung</button>
-        <button type="button" class="ph-tab ${activeTab === 'devops' ? 'on' : ''}" data-t="devops">6 · Docker &amp; Hosting</button>
-      </div>
-
-      ${tabContent[activeTab] || tabContent.phoneme}
     `;
 
-    root.querySelector('#btn-logout').onclick = () => {
-      try { localStorage.removeItem(SESSION_KEY); sessionStorage.removeItem(SESSION_KEY); } catch {}
-      renderLogin();
-    };
-    root.querySelectorAll('[data-t]').forEach(b => { b.onclick = () => { activeTab = b.dataset.t; draw(); }; });
+    root.querySelectorAll('[data-nav]').forEach(b => { b.onclick = () => { page = b.dataset.nav; draw(); }; });
+    root.querySelector('#wp-logout').onclick = () => { localStorage.removeItem(SESSION_KEY); renderLogin(); };
+    if (root.querySelector('#go-mods')) root.querySelector('#go-mods').onclick = () => { page = 'modules'; draw(); };
 
-    const pingGw = async () => {
-      const el = root.querySelector('#gw-status');
-      const base = getUrl('gateway', '');
-      const u = (base || '') + 'api/health';
-      try {
-        const r = await fetch(u);
-        if (r.ok && /json/.test(r.headers.get('content-type') || '')) {
-          const d = await r.json();
-          el.innerHTML = `<i class="status-dot ok"></i>Gateway aktiv (${d.app || 'ok'}, ready=${d.ready})`;
-          return;
-        }
-      } catch {}
-      el.innerHTML = `<i class="status-dot"></i>Statischer Webspace / Browser-DSP aktiv (kein externes Gateway gesetzt)`;
-    };
-    pingGw();
-
-    root.querySelector('#save-gateway').onclick = () => {
-      setUrl('gateway', root.querySelector('#url-gateway').value);
-      pingGw();
-    };
-    root.querySelector('#clear-gateway').onclick = () => {
-      setUrl('gateway', '');
-      root.querySelector('#url-gateway').value = '';
-      pingGw();
-    };
-
-    const log = msg => {
-      const el = root.querySelector('#log-out');
-      if (el) el.textContent = typeof msg === 'string' ? msg : JSON.stringify(msg, null, 2);
-    };
-
-    if (root.querySelector('#save-phoneme')) {
-      root.querySelector('#save-phoneme').onclick = async () => {
-        const u = root.querySelector('#url-phoneme').value;
-        setUrl('phoneme', u);
-        try {
-          const r = await fetch(u.replace(/\/+$/, '') + '/health');
-          log(await r.json());
-        } catch (e) {
-          log(`Gespeichert (${u}). Hinweis: /health aktuell nicht erreichbar (${e.message}). Läuft uvicorn mit CORSMiddleware?`);
+    // Module switchers
+    root.querySelectorAll('[data-setmode]').forEach(b => {
+      b.onclick = () => {
+        const k = b.dataset.k, mode = b.dataset.setmode;
+        if (mode === 'own') {
+          setApi(k, '');
+          draw();
+          flash('Auf eingebaute Browser-Mechanik umgeschaltet.');
+        } else {
+          const inp = root.querySelector('#inp-' + k);
+          if (inp && !inp.value.trim()) inp.value = k === 'phoneme' ? 'http://localhost:8000' : k === 'prosodie' ? 'http://localhost:8001' : k === 'mundbild' ? 'http://localhost:8002' : 'http://localhost:8797';
+          setApi(k, inp.value);
+          draw();
+          flash('Team-REST-Server aktiviert.');
         }
       };
-      root.querySelector('#test-phoneme').onclick = async () => {
-        const u = (root.querySelector('#url-phoneme').value || getUrl('gateway', '')).replace(/\/+$/, '');
-        setUrl('phoneme', u);
-        log('Lade samples/tasche.wav und sende POST /analyse …');
+    });
+    root.querySelectorAll('[data-saveurl]').forEach(b => {
+      b.onclick = () => {
+        const k = b.dataset.saveurl;
+        const val = root.querySelector('#inp-' + k).value;
+        setApi(k, val);
+        draw();
+        flash(val.trim() ? `Team-Modell (${val.trim()}) aktiviert.` : 'Auf eingebaute Mechanik gesetzt.');
+      };
+    });
+    root.querySelectorAll('[data-pingurl]').forEach(b => {
+      b.onclick = async () => {
+        const k = b.dataset.pingurl;
+        const val = root.querySelector('#inp-' + k).value.trim().replace(/\/+$/, '');
+        const out = root.querySelector('#res-' + k);
+        if (!val) { out.textContent = 'Eingebaute Browser-Mechanik ist aktiv und sofort einsatzbereit.'; return; }
+        out.textContent = 'Prüfe Erreichbarkeit …';
         try {
-          const wav = await (await fetch('samples/tasche.wav')).blob();
-          const fd = new FormData();
-          fd.append('datei', wav, 'tasche.wav');
-          fd.append('text', 'Tasche');
-          fd.append('modelle', 'CommonPhone');
-          const ep = u ? `${u}/analyse` : 'api/v1/analyse';
-          const r = await fetch(ep, { method: 'POST', body: fd, headers: { 'X-Phonia-Key': sess.keyHash } });
-          log(await r.json());
+          const r = await fetch(val + (k === 'gateway' ? 'api/health' : '/health'));
+          out.textContent = r.ok ? `✓ Verbunden (HTTP ${r.status}): ${await r.text()}` : `Antwort HTTP ${r.status}`;
         } catch (e) {
-          const cached = await (await fetch('js/uebergabe_cache.json')).json();
-          log({ hinweis: `Live-Endpunkt (${u || 'api/v1/analyse'}) nicht erreichbar (${e.message}). Zeige verifizierte Referenz-Ausgabe für tasche.wav:`, referenz_ergebnis: cached.tasche });
+          out.textContent = `Server unter ${val} antwortet noch nicht (${e.message}). Solange er aus ist, greift automatisch der Browser-Fallback.`;
         }
+      };
+    });
+
+    // Scoring sliders
+    for (const [sl, vl, sfx] of [['sl-pass', 'v-pass', ' Pkt'], ['sl-near', 'v-near', ' Pkt'], ['sl-wl', 'v-wl', ' %'], ['sl-wf', 'v-wf', ' %']]) {
+      const el = root.querySelector('#' + sl);
+      if (el) el.oninput = () => { root.querySelector('#' + vl).textContent = el.value + sfx; };
+    }
+    if (root.querySelector('#btn-save-scoring')) {
+      root.querySelector('#btn-save-scoring').onclick = () => {
+        saveCfg({
+          passThreshold: +root.querySelector('#sl-pass').value,
+          nearThreshold: +root.querySelector('#sl-near').value,
+          wLaute: +root.querySelector('#sl-wl').value,
+          wFluss: +root.querySelector('#sl-wf').value
+        });
+        flash('Scoring-Regeln gespeichert.');
       };
     }
 
-    if (root.querySelector('#save-prosodie')) {
-      root.querySelector('#save-prosodie').onclick = async () => {
-        const u = root.querySelector('#url-prosodie').value;
-        setUrl('prosodie', u);
-        try {
-          const r = await fetch(u.replace(/\/+$/, '') + '/health');
-          log(await r.json());
-        } catch (e) {
-          log(`URL gespeichert (${u}). /health noch offline (${e.message}).`);
-        }
-      };
-      root.querySelector('#test-prosodie').onclick = async () => {
-        const u = root.querySelector('#url-prosodie').value.replace(/\/+$/, '');
-        setUrl('prosodie', u);
-        log('Sende samples/morgen_frage.wav an Prosodie-Endpunkt …');
-        const wav = await (await fetch('samples/morgen_frage.wav')).blob();
-        try {
-          const fd = new FormData();
-          fd.append('datei', wav, 'morgen_frage.wav');
-          fd.append('text', 'Du kommst morgen?');
-          const ep = u ? `${u}/prosodie` : 'api/v1/prosodie';
-          const r = await fetch(ep, { method: 'POST', body: fd, headers: { 'X-Phonia-Key': sess.keyHash } });
-          log(await r.json());
-        } catch (e) {
-          const localMel = await (await import('../js/melodie.js')).melody(wav);
-          log({ hinweis: `Externer Server (${u}) offline (${e.message}). Browser-Pitchy Fallback-Ergebnis:`, browser_prosodie: localMel });
-        }
+    // GUI options
+    if (root.querySelector('#btn-save-gui')) {
+      root.querySelector('#btn-save-gui').onclick = () => {
+        saveCfg({
+          villageTitle: root.querySelector('#gui-title').value.trim() || 'PHONIA',
+          villageSub: root.querySelector('#gui-sub').value.trim() || 'Wohin möchtest du?',
+          dgsAuto: root.querySelector('#gui-dgs').checked,
+          dgsSpeed: +root.querySelector('#gui-spd').value
+        });
+        flash('Oberfläche und Gebärden-Einstellungen gespeichert.');
       };
     }
 
-    if (root.querySelector('#save-mundbild')) {
-      root.querySelector('#save-mundbild').onclick = () => {
-        const u = root.querySelector('#url-mundbild').value;
-        setUrl('mundbild', u);
-        log(`Mundbild-Endpunkt gespeichert: ${u}`);
-      };
-      root.querySelector('#test-mundbild').onclick = async () => {
-        const u = root.querySelector('#url-mundbild').value.replace(/\/+$/, '');
-        setUrl('mundbild', u);
-        const payload = {
-          ziel_wort: 'Tür',
-          oeffnung: { t0: 0, dt: 0.033, werte: [0.06, 0.11, 0.14, 0.13, 0.07] },
-          breite: { t0: 0, dt: 0.033, werte: [0.52, 0.43, 0.40, 0.41, 0.51] }
-        };
-        try {
-          const ep = u ? `${u}/mundbild` : 'api/v1/mundbild';
-          const r = await fetch(ep, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-Phonia-Key': sess.keyHash },
-            body: JSON.stringify(payload)
-          });
-          log(await r.json());
-        } catch (e) {
-          log({ hinweis: `Externer Mundbild-Server (${u}) offline (${e.message}). Erwartete Antwort für Tür:`, beispiel_antwort: { status: 'ok', form: 'rund', rundung_score: 0.84, visem: 'y_rund', konfidenz: 0.92 } });
+    // DGS preview
+    root.querySelectorAll('[data-playv]').forEach(b => {
+      b.onclick = () => {
+        const info = dgs.videos[b.dataset.playv];
+        const v = root.querySelector('#adm-dgs-v');
+        if (v && info) {
+          v.src = videoUrl(info.file);
+          v.play().catch(() => {});
+          root.querySelector('#adm-dgs-cap').textContent = `${info.word} (SignDict #${info.id} · ${info.license})`;
         }
       };
-    }
+    });
 
-    if (root.querySelector('#btn-purge-local')) {
-      root.querySelector('#btn-purge-local').onclick = () => {
+    // Data export / wipe
+    if (root.querySelector('#btn-export')) {
+      root.querySelector('#btn-export').onclick = () => {
+        const blob = new Blob([JSON.stringify(prof, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'phonia_auswertungen.json';
+        a.click();
+      };
+    }
+    if (root.querySelector('#btn-wipe')) {
+      root.querySelector('#btn-wipe').onclick = () => {
         localStorage.removeItem('phonia.profil.v7');
         localStorage.removeItem('phonia.lichter');
         localStorage.removeItem('phonia.gezeigt');
-        log('Alle lokalen Spielstände, Lichter und Auswertungen wurden vollständig gelöscht.');
+        draw();
+        flash('Alle lokalen Spielstände zurückgesetzt.');
       };
     }
   }
@@ -375,6 +396,6 @@ DELETE /api/v1/session/{id}  # Sofortige vollständige Löschung</pre>
   draw();
 }
 
-const existing = getSavedSession();
-if (existing && existing.roleId) renderHub(existing);
+const saved = (() => { try { return JSON.parse(localStorage.getItem(SESSION_KEY) || 'null'); } catch { return null; } })();
+if (saved && saved.role) renderAdmin(saved);
 else renderLogin();

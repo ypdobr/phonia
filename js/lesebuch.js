@@ -252,6 +252,7 @@ function initWave(url, parsed) {
 function renderInspector(parsed, chap, take) {
   const w = parsed.words.find(x => x.nr === selectedWordNr) || parsed.words[0];
   if (!w) return;
+  window.phoniaSign?.(w.clean, `📖 Wort im Fokus: „${w.clean}“`);
   const cleanLower = w.clean.toLowerCase();
   const hasSign = Boolean(DGS.fsw[cleanLower]);
   const [hUrl, hLabel] = w.targetHouse || [take.house || chap.house, take.houseName || chap.houseName];
