@@ -2,7 +2,8 @@
 
 | Baustein | Wofür | Lizenz |
 |---|---|---|
-| [SignDict.org](https://github.com/signdict/website) &amp; [Wikisign DGS](http://dgs.wikisign.org/) | 14 DGS-Gebärdenvideos (u. a. [Eintrag #435 Laden](https://signdict.org/entry/435), Dorf, Buch, Fotokamera, Wasser, Sprechen, Pause, Langsam, Fragen, Verstehen) von Cellx | Videos: [CC BY-SA 3.0 DE](https://creativecommons.org/licenses/by-sa/3.0/de/), Plattform: MPL-2.0 |
+| [sign.mt](https://github.com/sign/translate) &amp; [`pose-viewer` v1.2.0](https://github.com/sign-language-processing/pose) | Vollständige Satz-Gebärdenübersetzung (Deutsch -> DGS `gsg`) und kontinuierliche Finger-/Hand-/Körper-Darstellung | MIT, Text in `vendor/pose-viewer` |
+| [SignDict.org](https://github.com/signdict/website) &amp; [Wikisign DGS](http://dgs.wikisign.org/) | 38 DGS-Einzelgebärdenvideos (u. a. [Eintrag #435 Laden](https://signdict.org/entry/435)) | CC BY-SA 3.0 DE / CC BY-NC-SA 3.0 DE (Forschung &amp; Lehre), Plattform: MPL-2.0 |
 | [Sutton SignWriting `@sutton-signwriting/font-db`](https://github.com/sutton-signwriting/font-db) &amp; SignBank DGS (`sgn53.spml`, DELEGS) | Vektordarstellung der Deutschen GebärdenSchrift (ISWA 2010) | MIT / Open SignBank, Text in `vendor/signwriting` |
 | [WaveSurfer.js v8.1.7](https://github.com/katspaugh/wavesurfer.js) + Regions Plugin | Interaktive Wellenform und Wortgrenzen im Lesebuch und Score-Dialog | BSD-3-Clause, Text in `vendor/wavesurfer` |
 | [Wav2Vec2 CommonPhone](https://huggingface.co/pklumpp/Wav2Vec2_CommonPhone) | Phonemerkennung und Goodness of Pronunciation (GOP-SF) für Referenz- und Serverauswertung | CC0 1.0 |

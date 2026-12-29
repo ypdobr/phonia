@@ -1,14 +1,14 @@
-// Unified PHONIA Scoring, 5-Dimension Style/Metrics Vector (phonia.bewertung/1), Clear Model-Source Attribution & Top HUD.
+// Unified PHONIA Scoring, 5D Vector, Accessibility High-Contrast/Background-Off Toggle (22.12 Protocol), and Optional Tech Mode — zero emojis.
 import WaveSurfer from '../vendor/wavesurfer/wavesurfer.esm.js'
 import { lights } from './licht.js'
-import { mountDGSGuide, glossCardHTML } from './dgs.js'
+import { mountDGSGuide } from './dgs.js'
 
 const STORE_KEY = 'phonia.profil.v7';
 const AXES = [
-  { id: 'laute', label: 'Laute & GOP', house: 'Laden & Buch' },
+  { id: 'laute', label: 'Laute', house: 'Laden & Lesebuch' },
   { id: 'mundbild', label: 'Mundbild', house: 'Fotostudio' },
   { id: 'melodie', label: 'Satzmelodie', house: 'Ballonfahrt' },
-  { id: 'rhythmus', label: 'Rhythmus & Pausen', house: 'Mühle & Buch' },
+  { id: 'rhythmus', label: 'Rhythmus & Pausen', house: 'Mühle & Lesebuch' },
   { id: 'lautstaerke', label: 'Stimmpegel', house: 'Alle Stationen' }
 ];
 
@@ -24,16 +24,31 @@ export function getAdminConfig() {
       villageTitle: 'PHONIA',
       villageSub: 'Wohin möchtest du?',
       dgsAuto: true,
-      dgsSpeed: 0.85
+      dgsSpeed: 0.85,
+      highContrast: false,
+      techMode: false
     }, JSON.parse(localStorage.getItem('phonia.admin.cfg') || '{}'));
   } catch {
-    return { passThreshold: 78, nearThreshold: 52, wLaute: 50, wFluss: 25, wMelodie: 15, wPegel: 10, villageTitle: 'PHONIA', villageSub: 'Wohin möchtest du?', dgsAuto: true, dgsSpeed: 0.85 };
+    return { passThreshold: 78, nearThreshold: 52, wLaute: 50, wFluss: 25, wMelodie: 15, wPegel: 10, villageTitle: 'PHONIA', villageSub: 'Wohin möchtest du?', dgsAuto: true, dgsSpeed: 0.85, highContrast: false, techMode: false };
   }
+}
+
+export function applyContrastMode(on) {
+  document.body.classList.toggle('hc-mode', Boolean(on));
+}
+
+export function toggleContrastMode() {
+  const cur = getAdminConfig();
+  const next = !cur.highContrast;
+  cur.highContrast = next;
+  try { localStorage.setItem('phonia.admin.cfg', JSON.stringify(cur)); } catch {}
+  applyContrastMode(next);
+  return next;
 }
 
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, Math.round(v)));
 export const stufe = s => { const c = getAdminConfig(); return s >= c.passThreshold ? 'passt' : s >= c.nearThreshold ? 'fast' : 'noch nicht'; };
-export const stufeLabel = s => { const c = getAdminConfig(); return s >= c.passThreshold ? 'Sicher erkannt' : s >= c.nearThreshold ? 'Fast da' : 'Im Fokus'; };
+export const stufeLabel = s => { const c = getAdminConfig(); return s >= c.passThreshold ? 'Sicher erkannt' : s >= c.nearThreshold ? 'Fast erreicht' : 'Weiter üben'; };
 export const stufeClass = s => { const c = getAdminConfig(); return s >= c.passThreshold ? 'passt' : s >= c.nearThreshold ? 'fast' : 'ueben'; };
 
 export function loadProfile() {
@@ -67,19 +82,19 @@ function radarSVG(axesObj) {
     const r = R * scaleFn(a, i);
     return [+(cx + Math.cos(ang) * r).toFixed(1), +(cy + Math.sin(ang) * r).toFixed(1)];
   });
-  const rings = [0.33, 0.66, 1].map(k => `<polygon points="${pts(() => k).map(xy => xy.join(',')).join(' ')}" fill="none" stroke="rgba(58,42,28,.16)" stroke-width="1"/>`).join('');
+  const rings = [0.33, 0.66, 1].map(k => `<polygon points="${pts(() => k).map(xy => xy.join(',')).join(' ')}" fill="none" stroke="rgba(120,100,80,.28)" stroke-width="1"/>`).join('');
   const spokes = pts(() => 1).map(([x, y], i) => {
     const lbl = pts(() => 1.24)[i];
     const short = ['Laute', 'Mund', 'Melodie', 'Rhythmus', 'Pegel'][i];
-    return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="rgba(58,42,28,.15)"/>
-      <text x="${lbl[0]}" y="${lbl[1]}" text-anchor="middle" dominant-baseline="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="11" fill="#5c442c">${short}</text>`;
+    return `<line x1="${cx}" y1="${cy}" x2="${x}" y2="${y}" stroke="rgba(120,100,80,.24)"/>
+      <text x="${lbl[0]}" y="${lbl[1]}" text-anchor="middle" dominant-baseline="middle" font-family="Nunito,sans-serif" font-weight="800" font-size="11" fill="currentColor">${short}</text>`;
   }).join('');
   const poly = pts(a => Math.max(0.12, ((axesObj[a.id] ?? 50) / 100))).map(xy => xy.join(',')).join(' ');
   const dots = pts(a => Math.max(0.12, ((axesObj[a.id] ?? 50) / 100))).map(([x, y], i) => {
     const has = typeof axesObj[AXES[i].id] === 'number';
     return `<circle cx="${x}" cy="${y}" r="4.2" fill="${has ? '#5f7347' : '#c7b296'}" stroke="#fffaf0" stroke-width="1.5"/>`;
   }).join('');
-  return `<svg viewBox="0 0 220 220" width="220" height="220" role="img" aria-label="PHONIA Stil- und Messvektor">${rings}${spokes}
+  return `<svg viewBox="0 0 220 220" width="220" height="220" role="img" aria-label="PHONIA Auswertungs-Profil">${rings}${spokes}
     <polygon points="${poly}" fill="rgba(95,115,71,.24)" stroke="#b5573a" stroke-width="2.4"/>${dots}</svg>`;
 }
 
@@ -90,7 +105,7 @@ export function buildBewertung({ scene, item, ebene = 'wort', metrics = [], hinw
   active.forEach(m => { gewichte[m.id || m.schemaId] = +(m.weight || 1).toFixed(2); });
   return {
     schema: 'phonia.bewertung/1',
-    version: '1.8',
+    version: '1.9',
     aufnahme: `${scene}_${Date.now()}`,
     item: String(item || scene),
     ebene,
@@ -155,9 +170,9 @@ export function recordAttempt({ scene, title, score, axes = {}, chips = [], hint
   const playSrc = blob ? (lastBlobUrl = URL.createObjectURL(blob)) : audioUrl;
   hudUpdater?.();
   showToast(entry, playSrc);
-  if (window.phoniaSignSeq) {
-    if (s >= getAdminConfig().passThreshold) window.phoniaSignSeq(['verstehen', 'gut'], 'Super! Verstanden');
-    else window.phoniaSignSeq(['wiederholen', 'sprechen'], 'Noch einmal probieren');
+  if (window.phoniaSentence) {
+    if (s >= getAdminConfig().passThreshold) window.phoniaSentence('laden_gut');
+    else window.phoniaSentence('laden_nochmal', hint || undefined);
   }
   return entry;
 }
@@ -171,6 +186,7 @@ function showToast(entry, playSrc) {
     document.body.append(el);
   }
   if (toastWave) { try { toastWave.destroy(); } catch {} toastWave = null; }
+  const cfg = getAdminConfig();
   el.hidden = false;
   el.innerHTML = `
     <div class="ph-toast-hd">
@@ -180,18 +196,18 @@ function showToast(entry, playSrc) {
       </div>
       <div style="text-align:right">
         <div class="ph-score-num">${entry.score}<small style="font-size:14px;opacity:.65">/100</small></div>
-        <button type="button" class="ph-icon-btn alt" id="ph-toast-more" style="margin-top:4px">Details</button>
+        <button type="button" class="ph-icon-btn alt" id="ph-toast-more" style="margin-top:4px">Auswertung</button>
       </div>
     </div>
-    <div class="ph-toast-metrics">
+    ${entry.hint ? `<div style="margin-top:7px;font:700 13.5px/1.35 Nunito,sans-serif">${entry.hint}</div>` : ''}
+    ${cfg.techMode ? `<div class="ph-toast-metrics">
       ${entry.chips.map(([k, v]) => `<span class="ph-chip">${k}: <strong>${v}</strong></span>`).join('')}
     </div>
-    <div style="margin-top:6px;font:800 11.5px/1.25 Nunito,sans-serif;color:#7a5a3a">⚙️ Quelle: ${entry.sourceLabel}</div>
-    ${entry.hint ? `<div style="margin-top:5px;font:700 13px/1.3 Nunito,sans-serif;color:#5f452c">${entry.hint}</div>` : ''}
+    <div style="margin-top:5px;font:800 11.5px/1.25 Nunito,sans-serif;opacity:.8">Modell-Quelle: ${entry.sourceLabel}</div>` : ''}
     ${playSrc ? `<div class="ph-wave-wrap">
-      <button type="button" class="ph-icon-btn" id="ph-toast-play" aria-label="Aufnahme abspielen">▶</button>
+      <button type="button" class="ph-icon-btn" id="ph-toast-play" aria-label="Aufnahme abspielen">Anhören</button>
       <div class="ph-wave-box" id="ph-toast-wave"></div>
-      <button type="button" class="ph-icon-btn alt" id="ph-toast-close" aria-label="Ausblenden">×</button>
+      <button type="button" class="ph-icon-btn alt" id="ph-toast-close" aria-label="Ausblenden">Schließen</button>
     </div>` : `<div style="text-align:right;margin-top:6px"><button type="button" class="ph-icon-btn alt" id="ph-toast-close">Schließen</button></div>`}
   `;
   el.querySelector('#ph-toast-close').onclick = () => { el.hidden = true; };
@@ -211,9 +227,9 @@ function showToast(entry, playSrc) {
       barRadius: 2
     });
     btn.onclick = () => toastWave.playPause();
-    toastWave.on('play', () => { btn.textContent = '❚❚'; });
-    toastWave.on('pause', () => { btn.textContent = '▶'; });
-    toastWave.on('finish', () => { btn.textContent = '▶'; });
+    toastWave.on('play', () => { btn.textContent = 'Pause'; });
+    toastWave.on('pause', () => { btn.textContent = 'Anhören'; });
+    toastWave.on('finish', () => { btn.textContent = 'Anhören'; });
   }
 }
 
@@ -228,21 +244,22 @@ export function openScoreModal(playSrc = lastBlobUrl) {
   }
   if (modalWave) { try { modalWave.destroy(); } catch {} modalWave = null; }
   const p = loadProfile();
+  const cfg = getAdminConfig();
   const total = overallScore(p);
   const last = p.attempts[0];
   bg.hidden = false;
-  bg.innerHTML = `<div class="ph-modal" role="dialog" aria-modal="true" aria-label="PHONIA Auswertung und Messvektor">
+  bg.innerHTML = `<div class="ph-modal" role="dialog" aria-modal="true" aria-label="PHONIA Auswertung">
     <header>
       <div>
-        <h2>Dorf-Auswertung &amp; Stil-Vektor</h2>
-        <small>Jede Achse kann im Admin-Bereich zwischen Team-Modell (REST) und eingebauter Browser-Mechanik umgeschaltet werden</small>
+        <h2>Übersicht &amp; Fortschritt</h2>
+        <small>${lights()} von 19 Lichtern im Dorf aktiv</small>
       </div>
       <button type="button" class="ph-close" id="ph-sc-x" aria-label="Schließen">×</button>
     </header>
     <div class="ph-vec-grid">
       <div style="text-align:center">
         ${radarSVG(p.axes)}
-        <div style="font:800 15px Nunito,sans-serif;color:#5c442c">Gesamt-Score: <strong style="font:650 24px Fraunces,serif;color:#3a2a1c">${total ?? '–'}${total !== null ? ' / 100' : ''}</strong></div>
+        <div style="font:800 15px Nunito,sans-serif">Gesamtwert: <strong style="font:650 24px Fraunces,serif">${total ?? '–'}${total !== null ? ' / 100' : ''}</strong></div>
       </div>
       <div>
         ${AXES.map(a => {
@@ -253,25 +270,37 @@ export function openScoreModal(playSrc = lastBlobUrl) {
             <strong style="text-align:right">${val !== null ? val + '%' : 'offen'}</strong>
           </div>`;
         }).join('')}
-        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
-          <a class="ph-icon-btn" href="lesebuch.html${location.search.includes('demo') ? '?demo' : ''}" style="text-decoration:none">📖 Zum Lesebuch</a>
-          <a class="ph-icon-btn alt" href="team.html" style="text-decoration:none">⚙️ Admin &amp; Modell-Tausch</a>
+        <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <a class="ph-icon-btn" href="lesebuch.html${location.search.includes('demo') ? '?demo' : ''}" style="text-decoration:none">Zum Lesebuch</a>
+          <button type="button" class="ph-icon-btn alt" id="ph-toggle-tech">${cfg.techMode ? 'Technik-Modus ausblenden' : 'Technik-Modus (Therapeut/Debug)'}</button>
+          <a class="ph-icon-btn alt" href="team.html" style="text-decoration:none">Admin &amp; Modelle</a>
           <button type="button" class="ph-icon-btn alt" id="ph-sc-reset">Verlauf leeren</button>
         </div>
       </div>
     </div>
-    ${last ? `<div style="margin-top:18px;border-top:1px solid rgba(58,42,28,.12);padding-top:14px">
+    ${last ? `<div style="margin-top:18px;border-top:1px solid rgba(120,100,80,.2);padding-top:14px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
         <strong>Letzter Versuch: ${last.title} (${last.score}/100 · ${stufeLabel(last.score)})</strong>
-        <span style="font:800 12px Nunito,sans-serif;color:#8a3d20">Quelle: ${last.sourceLabel || 'Standard'}</span>
+        ${cfg.techMode ? `<span style="font:800 12px Nunito,sans-serif">Quelle: ${last.sourceLabel || 'Standard'}</span>` : ''}
       </div>
+      ${last.hint ? `<p style="margin:6px 0 0;font:700 14px Nunito,sans-serif">${last.hint}</p>` : ''}
       ${playSrc ? `<div class="ph-wave-wrap" style="margin-top:10px">
-        <button type="button" class="ph-icon-btn" id="ph-mod-play">▶ Abspielen</button>
+        <button type="button" class="ph-icon-btn" id="ph-mod-play">Aufnahme abspielen</button>
         <div class="ph-wave-box" id="ph-mod-wave"></div>
       </div>` : ''}
+      ${cfg.techMode ? `<details style="margin-top:10px;font:700 12.5px Nunito,sans-serif">
+        <summary style="cursor:pointer">Technische Messdaten (phonia.bewertung/1)</summary>
+        <pre style="background:rgba(0,0,0,.08);padding:10px;border-radius:12px;overflow-x:auto;font-size:11.5px">${JSON.stringify(last.bewertung, null, 2)}</pre>
+      </details>` : ''}
     </div>` : ''}
   </div>`;
   bg.querySelector('#ph-sc-x').onclick = () => { bg.hidden = true; };
+  bg.querySelector('#ph-toggle-tech').onclick = () => {
+    const c = getAdminConfig();
+    c.techMode = !c.techMode;
+    try { localStorage.setItem('phonia.admin.cfg', JSON.stringify(c)); } catch {}
+    openScoreModal(playSrc);
+  };
   bg.querySelector('#ph-sc-reset').onclick = () => {
     localStorage.removeItem(STORE_KEY);
     hudUpdater?.();
@@ -295,9 +324,10 @@ export function openScoreModal(playSrc = lastBlobUrl) {
 }
 
 export async function mountVillageHUD(sceneKey = 'dorf') {
+  const cfg = getAdminConfig();
+  applyContrastMode(cfg.highContrast);
   if (self !== top) return null;
   if (sceneKey === 'laden') document.body.classList.add('has-shop-list');
-  const cfg = getAdminConfig();
   if (sceneKey === 'dorf') {
     const h1 = document.querySelector('h1');
     if (h1 && (cfg.villageTitle || cfg.villageSub)) {
@@ -316,38 +346,43 @@ export async function mountVillageHUD(sceneKey = 'dorf') {
   const q = location.search.includes('demo') ? '?demo' : '';
   function refresh() {
     const p = loadProfile();
+    const curCfg = getAdminConfig();
     const sc = overallScore(p);
     const bars = AXES.map(a => `<i style="height:${Math.max(22, p.axes[a.id] ?? 26)}%"></i>`).join('');
     nav.innerHTML = `
-      <button type="button" class="ph-pill gold" id="ph-btn-dgs" title="Alle 38 DGS-Gebärdenvideos &amp; Schritt-für-Schritt-Hilfe">
-        <span>🤟 38 Gebärden</span>
+      <button type="button" class="ph-pill gold" id="ph-btn-dgs" title="Ganze Anleitungssätze in Deutscher Gebärdensprache">
+        <span>Gebärdensprache (DGS)</span>
       </button>
-      ${sceneKey !== 'lesebuch' ? `<a class="ph-pill" href="lesebuch.html${q}" title="Lesebuch mit Wort-für-Wort-Auswertung"><span>📖 Lesebuch</span></a>` : ''}
-      <button type="button" class="ph-pill" id="ph-btn-score" title="Dorf-Score &amp; 5D-Vektor">
+      ${sceneKey !== 'lesebuch' ? `<a class="ph-pill" href="lesebuch.html${q}" title="Lesebuch mit Wort- und Lautauswertung"><span>Lesebuch</span></a>` : ''}
+      <button type="button" class="ph-pill" id="ph-btn-hc" aria-pressed="${curCfg.highContrast}" title="Hoher Kontrast und ruhiger Hintergrund für Seheinschränkungen">
+        <span>${curCfg.highContrast ? 'Hintergrund ein' : 'Kontrast'}</span>
+      </button>
+      <button type="button" class="ph-pill" id="ph-btn-score" title="Fortschritt und Punktzahl">
         <span class="ph-bars">${bars}</span>
-        <span>Score <b>${sc !== null ? sc : '–'}</b></span>
+        <span>Punkte <b>${sc !== null ? sc : '–'}</b></span>
       </button>
-      <a class="ph-pill" href="team.html" title="Einfacher Login &amp; Admin-Steuerung (Frontend, Scoring, Backend-Modelle)"><span>⚙️ Login / Admin</span></a>
+      <a class="ph-pill" href="team.html" title="Anmeldung für Einstellungen und Backend-Modelle"><span>Admin</span></a>
     `;
-    nav.querySelector('#ph-btn-dgs').onclick = () => guide.open('anleitung');
+    nav.querySelector('#ph-btn-dgs').onclick = () => guide.open('saetze');
+    nav.querySelector('#ph-btn-hc').onclick = () => { toggleContrastMode(); refresh(); };
     nav.querySelector('#ph-btn-score').onclick = () => openScoreModal();
   }
   hudUpdater = refresh;
   refresh();
 
   if (sceneKey === 'dorf') {
-    const houseSeq = {
-      toShop: [['laden', 'tasse', 'sprechen'], '🏪 Laden: Wort sprechen'],
-      toStudio: [['kamera', 'mund', 'foto'], '📷 Fotostudio: Lippen rund / breit'],
-      toMill: [['wasser', 'langsam', 'pause'], '🌊 Mühle: Langsam & Pausen'],
-      toBalloon: [['stimme', 'fliegen', 'fragen'], '🎈 Ballon: Tonhöhe & Frage'],
-      toBook: [['buch', 'lesen', 'verstehen'], '📖 Lesebuch: Satz vorlesen']
+    const houseSentences = {
+      toShop: 'laden_intro',
+      toStudio: 'studio_intro',
+      toMill: 'muehle_intro',
+      toBalloon: 'ballon_summen',
+      toBook: 'lesebuch_intro'
     };
-    for (const [id, [seq, label]] of Object.entries(houseSeq)) {
+    for (const [id, skey] of Object.entries(houseSentences)) {
       const a = document.getElementById(id);
       if (!a) continue;
-      a.addEventListener('mouseenter', () => guide.signSequence(seq, label));
-      a.addEventListener('focus', () => guide.signSequence(seq, label));
+      a.addEventListener('mouseenter', () => guide.playSentence(skey));
+      a.addEventListener('focus', () => guide.playSentence(skey));
     }
   }
   return { guide, refresh };

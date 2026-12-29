@@ -1,7 +1,7 @@
-// WordPress-style PHONIA Control Center: Simple Username + Password login, 1-click Team Model vs Built-in Mechanics switcher,
-// GUI & Exercise customizer, Scoring weight sliders, 38-video DGS SignDict manager, and live data viewer.
-import { loadDGS, videoUrl, glossCardHTML } from './dgs.js'
-import { loadProfile, getAdminConfig } from './auswertung.js'
+// WordPress-style PHONIA Control Center — zero emojis, dignified clinical UI, 1-click Team REST vs Built-in Mechanics switcher,
+// High-Contrast / Background-Off toggle, Therapist Tech-Mode toggle, Scoring sliders, and Full-Sentence DGS previewer.
+import { loadDGS, relAsset, SENTENCE_CATALOG } from './dgs.js'
+import { loadProfile, getAdminConfig, applyContrastMode } from './auswertung.js'
 
 const USER_HASHES = {
   'dda80494ed332919092d3098b262cb55e476edb3f42ae6c6a06e40c796510d25': { role: 'Administrator (Vollzugriff)', start: 'dashboard' },
@@ -39,7 +39,9 @@ const setApi = (k, v) => {
 };
 const saveCfg = obj => {
   const cur = getAdminConfig();
-  localStorage.setItem('phonia.admin.cfg', JSON.stringify(Object.assign(cur, obj)));
+  const next = Object.assign(cur, obj);
+  localStorage.setItem('phonia.admin.cfg', JSON.stringify(next));
+  applyContrastMode(next.highContrast);
 };
 
 function renderLogin(err = '') {
@@ -47,9 +49,9 @@ function renderLogin(err = '') {
     <div class="wp-login-bg">
       <div class="wp-login-card">
         <div style="text-align:center;margin-bottom:18px">
-          <span class="wp-tag own">PHONIA Control Center</span>
+          <span class="wp-tag own">PHONIA Verwaltung</span>
           <h1 style="font:650 32px/1.1 Fraunces,serif;margin:10px 0 6px">Anmelden</h1>
-          <p style="font:700 14px/1.35 Nunito,sans-serif;color:#6c5238;margin:0">Ein Login für Oberfläche, Übungen, Gebärden, Scoring und Backend-Module.</p>
+          <p style="font:700 14px/1.35 Nunito,sans-serif;color:#6c5238;margin:0">Zentraler Zugang für Oberfläche, Barrierefreiheit, Gebärdensprache, Scoring und Backend-Modelle.</p>
         </div>
         <form id="wp-form" style="display:flex;flex-direction:column;gap:12px">
           <div>
@@ -64,7 +66,7 @@ function renderLogin(err = '') {
           <button type="submit" class="btn" style="width:100%;margin-top:4px">Anmelden</button>
         </form>
         <div style="text-align:center;margin-top:16px">
-          <a href="index.html" style="color:#6c5238;font:800 13.5px Nunito,sans-serif;text-decoration:none">← Zurück ins Dorf</a>
+          <a href="index.html" style="color:#6c5238;font:800 13.5px Nunito,sans-serif;text-decoration:none">Zurück zum Dorf</a>
         </div>
       </div>
     </div>
@@ -84,12 +86,13 @@ function renderLogin(err = '') {
 
 async function renderAdmin(sess) {
   let page = sess.page || 'dashboard';
+  let activeSent = 'laden_intro';
   const dgs = await loadDGS();
 
   function flash(msg) {
     const n = root.querySelector('#wp-notice');
     if (!n) return;
-    n.textContent = '✓ ' + msg;
+    n.textContent = msg;
     n.classList.add('on');
     setTimeout(() => n.classList.remove('on'), 3500);
   }
@@ -103,12 +106,12 @@ async function renderAdmin(sess) {
     const prof = loadProfile();
 
     const menus = [
-      ['dashboard', '📊 Übersicht'],
-      ['modules', '🔌 Modelle & Backend'],
-      ['scoring', '⚖️ Scoring & Regeln'],
-      ['gui', '🎨 Oberfläche & Texte'],
-      ['dgs', '🤟 Gebärdensprache (38)'],
-      ['data', '📁 Messwerte & Reset']
+      ['dashboard', 'Übersicht'],
+      ['modules', 'Modelle & Backend'],
+      ['scoring', 'Scoring & Schwellen'],
+      ['gui', 'Oberfläche & Kontrast'],
+      ['dgs', 'Gebärdensprache (Sätze)'],
+      ['data', 'Messdaten & Reset']
     ];
 
     let body = '';
@@ -116,29 +119,28 @@ async function renderAdmin(sess) {
       body = `
         <div class="wp-cards">
           <div class="wp-card">
-            <span class="wp-tag team">Sofort spielbar</span>
-            <h3 style="margin-top:8px">5 Stationen im Dorf</h3>
-            <p>Alle Spiele zeigen jetzt automatisch den Live-Gebärdensprach-Video-Begleiter unten im Bild sowie den 0–100 Score.</p>
+            <span class="wp-tag team">Alle 5 Übungsstationen</span>
+            <h3 style="margin-top:8px">Direktstart der Anwendungen</h3>
+            <p>Jede Seite verfügt über vollständige Satz-Gebärden (DGS), zuschaltbaren Kontrastmodus (Hintergründe aus) und Auswertung.</p>
             <div style="display:flex;gap:7px;flex-wrap:wrap">
-              <a class="wp-btn gold" href="index.html">🏡 Dorf</a>
-              <a class="wp-btn gold" href="lesebuch.html">📖 Lesebuch</a>
-              <a class="wp-btn light" href="laden.html?demo">🏪 Laden (Demo)</a>
-              <a class="wp-btn light" href="ballon.html?demo">🎈 Ballon (Demo)</a>
-              <a class="wp-btn light" href="muehle.html?demo">🌊 Mühle (Demo)</a>
-              <a class="wp-btn light" href="studio.html?demo">📷 Studio (Demo)</a>
+              <a class="wp-btn gold" href="index.html">Dorf</a>
+              <a class="wp-btn gold" href="lesebuch.html">Lesebuch</a>
+              <a class="wp-btn light" href="laden.html?demo">Laden (Demo)</a>
+              <a class="wp-btn light" href="ballon.html?demo">Ballonfahrt (Demo)</a>
+              <a class="wp-btn light" href="muehle.html?demo">Mühle (Demo)</a>
+              <a class="wp-btn light" href="studio.html?demo">Fotostudio (Demo)</a>
             </div>
           </div>
           <div class="wp-card">
-            <span class="wp-tag ${phUrl || gwUrl ? 'team' : 'own'}">Transparente Herkunft</span>
-            <h3 style="margin-top:8px">Welches Modell rechnet gerade?</h3>
-            <p style="margin-bottom:8px">Du siehst auf jeder Auswertung offen, ob ein Team-Modell oder unsere eingebaute Browser-Mechanik rechnet:</p>
-            <div style="font:700 13px/1.6 Nunito,sans-serif">
-              • <strong>Lesebuch-Aufnahmen:</strong> <span class="wp-tag team">Team-Modell v0.2.0 (CommonPhone + PanPhon)</span><br>
-              • <strong>Laden (Live-Mikro):</strong> <span class="wp-tag ${phUrl || gwUrl ? 'team' : 'own'}">${phUrl || gwUrl ? 'Team REST-Server' : 'Eingebaute Browser-Akustik'}</span><br>
+            <span class="wp-tag ${phUrl || gwUrl ? 'team' : 'own'}">Aktive Analyse-Quellen</span>
+            <h3 style="margin-top:8px">Welches Modell rechnet aktuell?</h3>
+            <div style="font:700 13.5px/1.65 Nunito,sans-serif;margin-bottom:10px">
+              • <strong>Lesebuch-Aufnahmen:</strong> <span class="wp-tag team">Team-Paket v0.2.0 (CommonPhone + PanPhon)</span><br>
+              • <strong>Laden (Mikrofon):</strong> <span class="wp-tag ${phUrl || gwUrl ? 'team' : 'own'}">${phUrl || gwUrl ? 'Team REST-Server' : 'Eingebaute Browser-Akustik'}</span><br>
               • <strong>Ballon &amp; Mühle:</strong> <span class="wp-tag ${prUrl || gwUrl ? 'team' : 'own'}">${prUrl || gwUrl ? 'Team REST-Server (Praat)' : 'Eingebaute Browser-Mechanik (Pitchy)'}</span><br>
               • <strong>Fotostudio:</strong> <span class="wp-tag ${muUrl || gwUrl ? 'team' : 'own'}">${muUrl || gwUrl ? 'Team REST-Server' : 'Eingebaute Kamera-Mechanik (MediaPipe)'}</span>
             </div>
-            <button type="button" class="wp-btn" style="margin-top:12px" id="go-mods">Modelle mit 1 Klick umschalten →</button>
+            <button type="button" class="wp-btn" id="go-mods">Modelle wechseln oder REST-URL eintragen</button>
           </div>
         </div>`;
     } else if (page === 'modules') {
@@ -151,39 +153,39 @@ async function renderAdmin(sess) {
           <h3>${title}</h3>
           <p>${ownDesc}</p>
           <div class="wp-switch-row">
-            <button type="button" class="wp-mode-btn ${!curVal ? 'on' : ''}" data-setmode="own" data-k="${key}">✓ Eingebaute Browser-Mechanik</button>
-            <button type="button" class="wp-mode-btn ${curVal ? 'on' : ''}" data-setmode="team" data-k="${key}">🔌 Team-Modell (REST-URL)</button>
+            <button type="button" class="wp-mode-btn ${!curVal ? 'on' : ''}" data-setmode="own" data-k="${key}">Eingebaute Browser-Mechanik</button>
+            <button type="button" class="wp-mode-btn ${curVal ? 'on' : ''}" data-setmode="team" data-k="${key}">Team-Modell (REST-URL)</button>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
             <input class="wp-inp" id="inp-${key}" value="${curVal}" placeholder="${placeholder}" style="flex:1;min-width:200px">
-            <button type="button" class="wp-btn green" data-saveurl="${key}">Aktivieren</button>
-            <button type="button" class="wp-btn light" data-pingurl="${key}">Prüfen</button>
+            <button type="button" class="wp-btn green" data-saveurl="${key}">Übernehmen</button>
+            <button type="button" class="wp-btn light" data-pingurl="${key}">Verbindung prüfen</button>
           </div>
           <div id="res-${key}" style="font:700 12px/1.35 Nunito,sans-serif;color:#5f462d;margin-top:7px"></div>
         </div>`;
 
       body = `
         <p style="font:700 14.5px/1.45 Nunito,sans-serif;color:#5e4730;margin:0 0 16px">
-          Hier kann jedes Teammitglied sein eigenes Backend-Modell per URL einklinken oder jederzeit mit einem Klick auf unsere eingebaute Browser-Mechanik zurückschalten. Kein Code-Umbau nötig.
+          Jedes Modul lässt sich einzeln zwischen der eingebauten Browser-Mechanik und einem externen Team-REST-Server umschalten.
         </p>
         <div class="wp-cards">
-          ${modCard('phoneme', '1. Phoneme, GOP & Lautstärke', 'Laden & Lesebuch (/analyse)', 'Eingebaut: Vorberechnete CommonPhone-v0.2.0-Daten im Lesebuch + WebAudio-Sibilanten-Erkennung im Laden.', 'z. B. http://localhost:8000', phUrl)}
-          ${modCard('prosodie', '2. Tonhöhe (Pitch F0) & Pausen', 'Ballon & Mühle (/prosodie)', 'Eingebaut: Echtzeit-Grundfrequenz (Pitchy, 47/48 Übereinstimmung mit Praat) + 0.38s-Pausendetektor.', 'z. B. http://localhost:8001', prUrl)}
-          ${modCard('mundbild', '3. Mundbild & Lippenform', 'Fotostudio (/mundbild)', 'Eingebaut: Lokaler MediaPipe Face Landmarker im Browser (Rundung ü/ö gegen Spreizung i/e).', 'z. B. http://localhost:8002', muUrl)}
-          ${modCard('gateway', '4. Komplettes PHONIA-Gateway', 'Alle Stationen zusammen', 'Optional: Verbindet alle Spiele gleichzeitig mit einem gemeinsamen Python/Docker-Server.', 'z. B. http://localhost:8797', gwUrl)}
+          ${modCard('phoneme', '1. Phoneme, GOP & Lautstärke', 'Laden & Lesebuch (/analyse)', 'Eingebaut: Vorberechnete CommonPhone-v0.2.0-Daten mit Vokalcluster-Toleranz im Lesebuch sowie WebAudio-Akustik im Laden.', 'http://localhost:8000', phUrl)}
+          ${modCard('prosodie', '2. Tonhöhe (Pitch F0) & Pausen', 'Ballon & Mühle (/prosodie)', 'Eingebaut: Echtzeit-Grundfrequenz (Pitchy) und Pausenerkennung ab 0.38 Sekunden.', 'http://localhost:8001', prUrl)}
+          ${modCard('mundbild', '3. Mundbild & Lippenkinematik', 'Fotostudio (/mundbild)', 'Eingebaut: Lokale Lippenvermessung über MediaPipe Face Landmarker im Browser.', 'http://localhost:8002', muUrl)}
+          ${modCard('gateway', '4. Zentrales PHONIA-Gateway', 'Alle Module gebündelt', 'Verbindet alle Stationen gleichzeitig mit einem gemeinsamen Python/Docker-Server.', 'http://localhost:8797', gwUrl)}
         </div>`;
     } else if (page === 'scoring') {
       body = `
         <div class="wp-card">
-          <h3>Bewertungs-Gewichte &amp; Schwellenwerte (0–100 Score)</h3>
-          <p>Lege fest, ab welcher Punktzahl ein Versuch als „Sicher erkannt“ gilt und wie das Lesebuch die Teilwerte gewichtet.</p>
+          <h3>Bewertungs-Gewichte und Schwellenwerte (0 bis 100 Punkte)</h3>
+          <p>Ähnliche Vokale (z. B. kurzes und langes A) sind gemäß Projekttreffen vom 22.12.2026 bereits zu Clustern zusammengefasst und werden nicht als Fehler abgezogen.</p>
           <div class="wp-slider-row">
             <span>Schwelle „Sicher erkannt“</span>
             <input type="range" min="60" max="95" value="${cfg.passThreshold}" id="sl-pass">
             <strong id="v-pass">${cfg.passThreshold} Pkt</strong>
           </div>
           <div class="wp-slider-row">
-            <span>Schwelle „Fast da“</span>
+            <span>Schwelle „Fast erreicht“</span>
             <input type="range" min="35" max="75" value="${cfg.nearThreshold}" id="sl-near">
             <strong id="v-near">${cfg.nearThreshold} Pkt</strong>
           </div>
@@ -197,61 +199,63 @@ async function renderAdmin(sess) {
             <input type="range" min="5" max="50" value="${cfg.wFluss}" id="sl-wf">
             <strong id="v-wf">${cfg.wFluss} %</strong>
           </div>
-          <button type="button" class="wp-btn green" id="btn-save-scoring">Regeln speichern &amp; sofort anwenden</button>
+          <button type="button" class="wp-btn green" id="btn-save-scoring">Einstellungen speichern</button>
         </div>`;
     } else if (page === 'gui') {
       body = `
         <div class="wp-card">
-          <h3>Startbildschirm &amp; Visuelle Führung</h3>
-          <p>Passe Titel und Untertitel des Dorfs sowie die Standard-Einstellungen für den Gebärden-Begleiter ohne Code an.</p>
-          <div style="display:grid;gap:12px;max-width:540px">
+          <h3>Barrierefreiheit, Kontrast und Techniker-Ansicht</h3>
+          <p>Steuere Hintergrundbilder, hohen Kontrast für Seheinschränkungen, automatische Satz-Gebärden und den Debug-/Therapeuten-Modus.</p>
+          <div style="display:grid;gap:13px;max-width:580px">
             <div>
-              <label style="font:800 13px Nunito,sans-serif">Dorf-Haupttitel</label>
+              <label style="font:800 13px Nunito,sans-serif">Haupttitel im Dorf</label>
               <input class="wp-inp" id="gui-title" value="${cfg.villageTitle}">
             </div>
             <div>
-              <label style="font:800 13px Nunito,sans-serif">Untertitel</label>
+              <label style="font:800 13px Nunito,sans-serif">Untertitel im Dorf</label>
               <input class="wp-inp" id="gui-sub" value="${cfg.villageSub}">
             </div>
             <label style="display:flex;align-items:center;gap:10px;font:800 14px Nunito,sans-serif;cursor:pointer">
-              <input type="checkbox" id="gui-dgs" ${cfg.dgsAuto !== false ? 'checked' : ''} style="width:18px;height:18px">
-              Gebärdensprach-Video-Coach (DGS) automatisch auf allen Seiten einblenden
+              <input type="checkbox" id="gui-hc" ${cfg.highContrast ? 'checked' : ''} style="width:18px;height:18px">
+              Hoher Kontrast &amp; illustrierte Hintergründe ausblenden (Barrierefreiheit bei Seheinschränkungen)
             </label>
-            <div>
-              <label style="font:800 13px Nunito,sans-serif">Standard-Tempo der Gebärdenvideos</label>
-              <select class="wp-inp" id="gui-spd">
-                <option value="0.85" ${+cfg.dgsSpeed === 0.85 ? 'selected' : ''}>Ruhig &amp; gut lesbar (0.85×)</option>
-                <option value="0.5" ${+cfg.dgsSpeed === 0.5 ? 'selected' : ''}>Zeitlupe zum Mitlernen (0.5×)</option>
-                <option value="1" ${+cfg.dgsSpeed === 1 ? 'selected' : ''}>Originaltempo (1.0×)</option>
-              </select>
-            </div>
+            <label style="display:flex;align-items:center;gap:10px;font:800 14px Nunito,sans-serif;cursor:pointer">
+              <input type="checkbox" id="gui-dgs" ${cfg.dgsAuto !== false ? 'checked' : ''} style="width:18px;height:18px">
+              Satz-Gebärdensprache (DGS) auf allen Bildschirmen automatisch einblenden
+            </label>
+            <label style="display:flex;align-items:center;gap:10px;font:800 14px Nunito,sans-serif;cursor:pointer">
+              <input type="checkbox" id="gui-tech" ${cfg.techMode ? 'checked' : ''} style="width:18px;height:18px">
+              Technik-/Therapeuten-Modus aktivieren (zeigt IPA, Perzentile, Modell-Quelle und JSON)
+            </label>
             <button type="button" class="wp-btn green" id="btn-save-gui">Oberfläche speichern</button>
           </div>
         </div>`;
     } else if (page === 'dgs') {
-      const vids = Object.entries(dgs.videos);
+      const sent = SENTENCE_CATALOG[activeSent] || SENTENCE_CATALOG.laden_intro;
       body = `
         <div class="wp-card">
-          <h3>Eingebaute DGS-Gebärden-Bibliothek (${vids.length} echte Videos + ${Object.keys(dgs.fsw).length} GebärdenSchrift-Zeichen)</h3>
-          <p>Klicke auf eine Gebärde, um das Video sofort in der Vorschau abzuspielen. Alle Videos liegen lokal im Projekt (SignDict.org).</p>
-          <div style="display:grid;grid-template-columns:minmax(220px,300px) 1fr;gap:18px;align-items:start">
-            <div style="background:#1c130c;border-radius:18px;overflow:hidden;color:#fff6e6">
-              <video id="adm-dgs-v" src="${videoUrl(vids[0][1].file)}" autoplay loop muted playsinline style="width:100%;aspect-ratio:4/3;object-fit:cover;display:block"></video>
-              <div style="padding:10px 12px;font:800 13.5px Nunito,sans-serif" id="adm-dgs-cap">${vids[0][1].word} (SignDict #${vids[0][1].id})</div>
+          <h3>Vollständige DGS-Anleitungssätze (${Object.keys(SENTENCE_CATALOG).length} ganze Sätze + ${Object.keys(dgs.videos).length} Einzelvideos)</h3>
+          <p>Jede Aufgabe wird als vollständiger zusammenhängender Satz in Deutscher Gebärdensprache (sign.mt / pose-viewer, MIT) dargestellt.</p>
+          <div style="display:grid;grid-template-columns:minmax(240px,340px) 1fr;gap:18px;align-items:start">
+            <div style="background:#101419;border-radius:18px;overflow:hidden;color:#fff6e6">
+              <pose-viewer id="adm-pose" src="${relAsset(sent.pose)}" autoplay loop background="#101419" thickness="2" padding="14px" style="display:block;width:100%;height:280px"></pose-viewer>
+              <div style="padding:10px 14px;font:700 13.5px/1.35 Nunito,sans-serif" id="adm-pose-cap">${sent.de}</div>
             </div>
-            <div style="display:flex;flex-wrap:wrap;gap:7px">
-              ${vids.map(([k, v]) => `<button type="button" class="wp-btn light" data-playv="${k}" style="padding:7px 12px;font-size:13px">${v.word}</button>`).join('')}
+            <div style="display:flex;flex-direction:column;gap:7px;max-height:360px;overflow-y:auto">
+              ${Object.entries(SENTENCE_CATALOG).map(([k, s]) => `
+                <button type="button" class="wp-btn ${k === activeSent ? '' : 'light'}" data-playsent="${k}" style="text-align:left;line-height:1.3">${s.de}</button>
+              `).join('')}
             </div>
           </div>
         </div>`;
     } else if (page === 'data') {
       body = `
         <div class="wp-card">
-          <h3>Gespeicherte Versuche &amp; Datenschutz-Reset</h3>
-          <p>Aktuell lokal gespeicherte Übungsversuche in diesem Browser: <strong>${prof.attempts.length}</strong></p>
+          <h3>Gespeicherte Versuche und Datenschutz-Reset</h3>
+          <p>Lokal gespeicherte Übungsversuche in diesem Browser: <strong>${prof.attempts.length}</strong></p>
           <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px">
-            <button type="button" class="wp-btn" id="btn-export">📥 Als JSON exportieren</button>
-            <button type="button" class="wp-btn light" id="btn-wipe">🗑️ Alle lokalen Spielstände &amp; Scores zurücksetzen</button>
+            <button type="button" class="wp-btn" id="btn-export">Als JSON exportieren</button>
+            <button type="button" class="wp-btn light" id="btn-wipe">Alle lokalen Spielstände löschen</button>
           </div>
           <pre style="background:#23180f;color:#fbead1;padding:12px;border-radius:14px;max-height:280px;overflow:auto;font-size:12px">${JSON.stringify(prof.attempts.slice(0, 5), null, 2)}</pre>
         </div>`;
@@ -268,14 +272,14 @@ async function renderAdmin(sess) {
             ${menus.map(([id, lbl]) => `<button type="button" class="${page === id ? 'on' : ''}" data-nav="${id}">${lbl}</button>`).join('')}
           </nav>
           <div style="margin-top:auto;padding-top:12px;display:flex;flex-direction:column;gap:7px">
-            <a class="wp-btn gold" href="index.html" style="justify-content:center">🏡 Zur Live-App</a>
+            <a class="wp-btn gold" href="index.html" style="justify-content:center">Zur Anwendung</a>
             <button type="button" class="wp-btn light" id="wp-logout" style="justify-content:center">Abmelden</button>
           </div>
         </aside>
         <main class="wp-main">
           <div class="wp-top">
             <h1>${menus.find(m => m[0] === page)?.[1] || 'Übersicht'}</h1>
-            <a class="wp-btn gold" href="lesebuch.html">📖 Lesebuch öffnen</a>
+            <a class="wp-btn gold" href="lesebuch.html">Lesebuch öffnen</a>
           </div>
           <div class="wp-notice" id="wp-notice"></div>
           ${body}
@@ -287,14 +291,13 @@ async function renderAdmin(sess) {
     root.querySelector('#wp-logout').onclick = () => { localStorage.removeItem(SESSION_KEY); renderLogin(); };
     if (root.querySelector('#go-mods')) root.querySelector('#go-mods').onclick = () => { page = 'modules'; draw(); };
 
-    // Module switchers
     root.querySelectorAll('[data-setmode]').forEach(b => {
       b.onclick = () => {
         const k = b.dataset.k, mode = b.dataset.setmode;
         if (mode === 'own') {
           setApi(k, '');
           draw();
-          flash('Auf eingebaute Browser-Mechanik umgeschaltet.');
+          flash('Eingebaute Browser-Mechanik aktiviert.');
         } else {
           const inp = root.querySelector('#inp-' + k);
           if (inp && !inp.value.trim()) inp.value = k === 'phoneme' ? 'http://localhost:8000' : k === 'prosodie' ? 'http://localhost:8001' : k === 'mundbild' ? 'http://localhost:8002' : 'http://localhost:8797';
@@ -310,7 +313,7 @@ async function renderAdmin(sess) {
         const val = root.querySelector('#inp-' + k).value;
         setApi(k, val);
         draw();
-        flash(val.trim() ? `Team-Modell (${val.trim()}) aktiviert.` : 'Auf eingebaute Mechanik gesetzt.');
+        flash(val.trim() ? `Team-Modell (${val.trim()}) gespeichert.` : 'Auf eingebaute Mechanik zurückgesetzt.');
       };
     });
     root.querySelectorAll('[data-pingurl]').forEach(b => {
@@ -318,18 +321,17 @@ async function renderAdmin(sess) {
         const k = b.dataset.pingurl;
         const val = root.querySelector('#inp-' + k).value.trim().replace(/\/+$/, '');
         const out = root.querySelector('#res-' + k);
-        if (!val) { out.textContent = 'Eingebaute Browser-Mechanik ist aktiv und sofort einsatzbereit.'; return; }
+        if (!val) { out.textContent = 'Eingebaute Browser-Mechanik ist aktiv.'; return; }
         out.textContent = 'Prüfe Erreichbarkeit …';
         try {
           const r = await fetch(val + (k === 'gateway' ? 'api/health' : '/health'));
-          out.textContent = r.ok ? `✓ Verbunden (HTTP ${r.status}): ${await r.text()}` : `Antwort HTTP ${r.status}`;
+          out.textContent = r.ok ? `Verbunden (HTTP ${r.status}): ${await r.text()}` : `Antwort HTTP ${r.status}`;
         } catch (e) {
-          out.textContent = `Server unter ${val} antwortet noch nicht (${e.message}). Solange er aus ist, greift automatisch der Browser-Fallback.`;
+          out.textContent = `Server unter ${val} antwortet aktuell nicht (${e.message}). Solange er ausgeschaltet ist, greift automatisch der Browser-Fallback.`;
         }
       };
     });
 
-    // Scoring sliders
     for (const [sl, vl, sfx] of [['sl-pass', 'v-pass', ' Pkt'], ['sl-near', 'v-near', ' Pkt'], ['sl-wl', 'v-wl', ' %'], ['sl-wf', 'v-wf', ' %']]) {
       const el = root.querySelector('#' + sl);
       if (el) el.oninput = () => { root.querySelector('#' + vl).textContent = el.value + sfx; };
@@ -342,37 +344,30 @@ async function renderAdmin(sess) {
           wLaute: +root.querySelector('#sl-wl').value,
           wFluss: +root.querySelector('#sl-wf').value
         });
-        flash('Scoring-Regeln gespeichert.');
+        flash('Bewertungsregeln gespeichert.');
       };
     }
 
-    // GUI options
     if (root.querySelector('#btn-save-gui')) {
       root.querySelector('#btn-save-gui').onclick = () => {
         saveCfg({
           villageTitle: root.querySelector('#gui-title').value.trim() || 'PHONIA',
           villageSub: root.querySelector('#gui-sub').value.trim() || 'Wohin möchtest du?',
+          highContrast: root.querySelector('#gui-hc').checked,
           dgsAuto: root.querySelector('#gui-dgs').checked,
-          dgsSpeed: +root.querySelector('#gui-spd').value
+          techMode: root.querySelector('#gui-tech').checked
         });
-        flash('Oberfläche und Gebärden-Einstellungen gespeichert.');
+        flash('Oberflächen- und Barrierefreiheits-Einstellungen gespeichert.');
       };
     }
 
-    // DGS preview
-    root.querySelectorAll('[data-playv]').forEach(b => {
+    root.querySelectorAll('[data-playsent]').forEach(b => {
       b.onclick = () => {
-        const info = dgs.videos[b.dataset.playv];
-        const v = root.querySelector('#adm-dgs-v');
-        if (v && info) {
-          v.src = videoUrl(info.file);
-          v.play().catch(() => {});
-          root.querySelector('#adm-dgs-cap').textContent = `${info.word} (SignDict #${info.id} · ${info.license})`;
-        }
+        activeSent = b.dataset.playsent;
+        draw();
       };
     });
 
-    // Data export / wipe
     if (root.querySelector('#btn-export')) {
       root.querySelector('#btn-export').onclick = () => {
         const blob = new Blob([JSON.stringify(prof, null, 2)], { type: 'application/json' });
@@ -388,7 +383,7 @@ async function renderAdmin(sess) {
         localStorage.removeItem('phonia.lichter');
         localStorage.removeItem('phonia.gezeigt');
         draw();
-        flash('Alle lokalen Spielstände zurückgesetzt.');
+        flash('Alle lokalen Spielstände wurden gelöscht.');
       };
     }
   }
