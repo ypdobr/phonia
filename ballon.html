@@ -1,0 +1,10 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src 'self' data: blob:"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PHONIA · Ballonfahrt</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="css/common.css">
+<style>
+.lights{position:fixed;top:26px;left:50%;transform:translateX(-50%);display:flex;gap:12px}
+.lights i{width:16px;height:16px;border-radius:50%;background:rgba(255,246,230,.28);box-shadow:inset 0 0 0 2px rgba(255,246,230,.5);transition:.5s}.lights i.on{background:#ffe2a0;box-shadow:0 0 18px 6px rgba(255,200,110,.75)}
+.shade{position:fixed;left:0;right:0;bottom:0;height:46vh;background:linear-gradient(transparent,rgba(34,20,10,.62));pointer-events:none;transition:opacity .6s}
+.ui{align-items:flex-start;text-align:left;padding:0 0 5.5vh 4.6vw}.ui .say{max-width:15ch;font-size:clamp(32px,4.7vw,76px)}.ui .say small{max-width:25em}.ui .row{justify-content:flex-start}.shade{background:radial-gradient(120% 130% at 0% 100%,rgba(28,17,8,.78),rgba(28,17,8,.32) 45%,transparent 68%);height:78vh}
+</style></head><body><div class="veil">PHONIA</div><div class="shade"></div><a class="home" href="index.html">Dorf</a>
+<div class="lights fade off" aria-hidden="true"></div>
+<main class="ui"><div class="say fade" id="say" aria-live="polite"></div><div class="row fade" id="row"></div></main>
+<script src="vendor/gsap.min.js"></script><script type="module" src="js/ballon.js"></script></body></html>

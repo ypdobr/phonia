@@ -1,0 +1,5 @@
+// Static web space connector: voice and camera stay 100% on the device unless an external REST Gateway was explicitly set in team.html.
+const getBase=()=>{try{return (localStorage.getItem('phonia.api.gateway')||'').trim().replace(/\/+$/,'')}catch{return ''}}
+const json=async(u,o)=>{const r=await fetch(u,o);if(!r.ok||!/json/.test(r.headers.get('content-type')||''))throw Error(u+' '+r.status);return r.json()}
+export const pictures=()=>fetch('js/bilder.json').then(r=>r.json()),serverOnline=async()=>{const b=getBase();return b?json(b+'api/health').then(()=>true,()=>false):false},ready=async()=>true
+export async function ask(path,blob){const b=getBase();if(b){try{return await json(b+(path.startsWith('/')?path:'/'+path),{method:'POST',body:blob,headers:{'Content-Type':'audio/wav'}})}catch{}}if(path.includes('melodie'))return (await import('../js/melodie.js')).melody(blob);if(path.includes('wort')){const q=path.includes('?')?new URLSearchParams(path.split('?')[1]):null;return (await import('../js/laden_lokal.js')).localWord(blob,(q?.get('options')||'Tasse,Tasche,Kasse').split(','))}throw Error('kein Server')}
