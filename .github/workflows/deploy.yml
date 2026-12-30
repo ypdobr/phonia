@@ -1,0 +1,94 @@
+name: Deploy Web GUI & Build Container
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  packages: write
+
+concurrency:
+  group: "phonia-deploy"
+  cancel-in-progress: false
+
+jobs:
+  deploy-pages:
+    name: Verify & Deploy web/ to GitHub Pages
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate JSON configs, required pages, and zero-emoji clinical style
+        run: |
+          python3 - << 'PY'
+          import json, pathlib, re, sys
+
+          web = pathlib.Path("web")
+          required = [
+              "index.html", "muehle.html", "bruecke.html", "ballon.html",
+              "huepfpfad.html", "satzpuzzle.html", "fotomodul.html", "team.html",
+              "config/endpoints.json", "js/phonia_config.json",
+              "js/adapters/phoneme_analyses.js", "js/adapters/prosody_ballon.js", "js/adapters/mouth_fotomodul.js",
+          ]
+          for rel in required:
+              assert (web / rel).is_file(), f"Missing required file: web/{rel}"
+          assert not (web / "lesebuch.html").exists(), "lesebuch.html must stay removed"
+
+          json.loads((web / "config/endpoints.json").read_text(encoding="utf-8"))
+          json.loads((web / "js/phonia_config.json").read_text(encoding="utf-8"))
+
+          emoji_re = re.compile(r"[\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0001F1E6-\U0001F1FF\U0000FE0F]")
+          for p in web.rglob("*"):
+              if p.is_file() and "vendor" not in p.parts and p.suffix in {".html", ".js", ".css", ".json"}:
+                  txt = p.read_text(encoding="utf-8")
+                  assert not emoji_re.search(txt), f"Emoji found in {p}"
+          print("Validation passed: all configs valid, 5 exercises + Fotomodul present, zero emojis.")
+          PY
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload web/ artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "./web"
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  build-container:
+    name: Build & Publish ghcr.io Container Image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Lowercase image repository name
+        id: meta
+        run: |
+          echo "image=ghcr.io/$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}:latest
+            ${{ steps.meta.outputs.image }}:${{ github.sha }}

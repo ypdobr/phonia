@@ -4,11 +4,25 @@
 // - Encapsulated AnalysisClient.analyze(audioBlob, request) with 8s timeout + complete 10-case Mock + POST /v1/analyses
 // - AttemptResult emitter + calm accessible shell (background-off / high-contrast toggle, optional signVideoUrl slot without empty gaps, zero emojis)
 
+import { resolveAnalysesUrl, postAnalyses } from './adapters/phoneme_analyses.js';
+
 const OVERRIDE_KEY = 'phonia.cfg.override.v1';
 const ATTEMPTS_KEY = 'phonia.attempts.v1';
 const CALIB_KEY = 'phonia.calib.v1';
 
 let BASE_CFG = null;
+let ENDPOINTS_CFG = null;
+
+export async function loadEndpoints() {
+  if (!ENDPOINTS_CFG) {
+    try {
+      ENDPOINTS_CFG = await (await fetch('config/endpoints.json')).json();
+    } catch {
+      ENDPOINTS_CFG = { backendBaseUrl: '', useMockWhenEmpty: true, modules: {} };
+    }
+  }
+  return ENDPOINTS_CFG;
+}
 
 export async function loadPhoniaConfig() {
   if (!BASE_CFG) {
@@ -191,15 +205,20 @@ export function setMockPreset(id) {
 
 export const AnalysisClient = {
   async analyze(audioBlob, request) {
-    const cfg = await loadPhoniaConfig();
+    const [cfg, endpoints] = await Promise.all([loadPhoniaConfig(), loadEndpoints()]);
     const timeoutMs = cfg.analysisTimeoutMs || 8000;
     const preset = getMockPreset();
-    const baseUrl = (cfg.backendUrl || localStorage.getItem('phonia.api.gateway') || '').trim().replace(/\/+$/, '');
-    const shouldUseMock = cfg.useMock || !baseUrl || preset !== 'auto';
+    let hasExplicitMockOv = false;
+    try {
+      const rawOv = JSON.parse(localStorage.getItem(OVERRIDE_KEY) || '{}');
+      hasExplicitMockOv = typeof rawOv.useMock === 'boolean';
+    } catch {}
+    const liveUrl = resolveAnalysesUrl(endpoints, cfg, hasExplicitMockOv);
+    const shouldUseMock = !liveUrl || preset !== 'auto';
 
     const runPromise = shouldUseMock
       ? runMockAnalysis(audioBlob, request, preset)
-      : runLiveBackendAnalysis(audioBlob, request, baseUrl);
+      : postAnalyses(liveUrl, audioBlob, request);
 
     let timer = null;
     const timeoutPromise = new Promise(resolve => {

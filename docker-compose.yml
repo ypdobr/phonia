@@ -1,0 +1,41 @@
+services:
+  phonia:
+    image: ghcr.io/ypdobr/phonia:latest
+    build: .
+    container_name: phonia
+    restart: unless-stopped
+    environment:
+      - PORT=7860
+      - PHONIA_ANALYSES_URL=${PHONIA_ANALYSES_URL:-}
+      - PHONIA_PROSODY_URL=${PHONIA_PROSODY_URL:-}
+      - PHONIA_FOTOMODUL_URL=${PHONIA_FOTOMODUL_URL:-}
+    expose:
+      - "7860"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: phonia-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      - PHONIA_DOMAIN=${PHONIA_DOMAIN:-:80}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - phonia
+
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: phonia-watchtower
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    command: --interval 120 --cleanup phonia
+
+volumes:
+  caddy_data:
+  caddy_config:

@@ -1,0 +1,26 @@
+{
+  "_comment": "ZENTRALE SCHALTZENTRALE: Direkt auf GitHub bearbeitbar. URLs eintragen und committen, um externe Backends live anzubinden.",
+  "backendBaseUrl": "",
+  "autoSameOriginBackend": true,
+  "modules": {
+    "phoneme_analyses": {
+      "enabled": true,
+      "url": "",
+      "path": "/v1/analyses",
+      "description": "Phonemerkennung, GOP & Ähnlichkeitstabelle (Brücke Phase 2, Hüpfpfad, Satz-Puzzle)"
+    },
+    "prosody_ballon": {
+      "mode": "browser_live",
+      "url": "",
+      "path": "/v1/prosody",
+      "description": "Ballonfahrt Tonhöhe/Prosodie: 'browser_live' (AudioWorklet+Pitchy) oder 'backend_post' (sendet Flug-WAV zusätzlich an /v1/prosody)"
+    },
+    "mouth_fotomodul": {
+      "showInVillage": true,
+      "enabled": true,
+      "url": "",
+      "path": "/v1/fotomodul",
+      "description": "Fotomodul (Mundkinematik + Forced Alignment): Video-Upload -> synchronisiertes Ergebnisvideo mit Ampelfeedback"
+    }
+  }
+}

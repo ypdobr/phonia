@@ -1,0 +1,78 @@
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src 'self' http://localhost:* https://*.trycloudflare.com https://*.fh-swf.de https: data: blob:"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PHONIA · Fotomodul (Mundbewegung)</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="css/common.css">
+<style>
+.fm-bg{position:fixed;inset:0;background:url(img/studio_back.jpg) center/cover no-repeat;z-index:0}
+.fm-shade{position:fixed;inset:0;background:rgba(20,13,8,.56);z-index:1;pointer-events:none}
+.fm-wrap{position:fixed;inset:0;z-index:3;overflow-y:auto;padding:74px 20px 28px;display:flex;justify-content:center;align-items:flex-start}
+.fm-grid{width:min(1040px,96vw);display:grid;grid-template-columns:1fr 1.08fr;gap:18px;align-items:start}
+@media(max-width:860px){.fm-grid{grid-template-columns:1fr}}
+.fm-fox-row{display:flex;align-items:center;gap:14px;margin-bottom:10px}
+.fm-fox-row img{height:84px;width:auto}
+.fm-drop{border:2.5px dashed rgba(58,42,28,.32);background:#f6ebd6;border-radius:18px;padding:18px;text-align:center;margin:10px 0}
+.fm-video-box{background:#16100b;border-radius:18px;overflow:hidden;border:3px solid #5a3c20;aspect-ratio:16/9;display:grid;place-items:center;color:#e8d7be;position:relative}
+.fm-video-box video{width:100%;height:100%;object-fit:contain;display:block}
+.fm-ampel-bar{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.fm-seg{appearance:none;cursor:pointer;border-radius:12px;padding:8px 12px;font:800 14px/1.2 Nunito,sans-serif;border:2px solid transparent;text-align:left;transition:transform .14s}
+.fm-seg:hover{transform:translateY(-2px)}
+.fm-seg.gruen{background:#dcefd1;color:#1d4411;border-color:#4d7a38}
+.fm-seg.gelb{background:#fbf0cd;color:#5f4208;border-style:dashed;border-color:#c48816}
+.fm-seg.rot{background:#fadbd3;color:#781f0e;border-style:double;border-width:3px;border-color:#c4452b}
+.fm-seg small{display:block;font:700 11px/1.1 Nunito,sans-serif;opacity:.85;margin-top:2px}
+body.hc-mode .fm-drop{background:#1e2630!important;border-color:#ffd269!important;color:#fff!important}
+</style></head><body>
+<div class="veil">PHONIA</div>
+<div class="fm-bg scene-bg" aria-hidden="true"></div>
+<div class="fm-shade" aria-hidden="true"></div>
+<a class="home" href="index.html">Dorf</a>
+
+<main class="fm-wrap">
+  <div class="fm-grid">
+    <section class="ph-panel" style="text-align:left">
+      <div class="fm-fox-row">
+        <img src="img/fox_wait.webp" alt="" id="fm-fox">
+        <div>
+          <span class="ph-status-tag" id="fm-status">Bereit für Video-Upload</span>
+          <h1 style="margin:6px 0 2px;font:650 28px/1.1 Fraunces,serif">Fotomodul · Mundbewegung</h1>
+          <small style="font:700 13.5px Nunito,sans-serif;color:#5c452d">Video-Upload (iPhone MP4/MOV) -> Soll-Ist-Abgleich &amp; Ergebnisvideo mit Ampelfeedback</small>
+        </div>
+      </div>
+
+      <label style="display:block;font:800 13.5px Nunito,sans-serif;margin-bottom:8px">
+        1. Bekannter Soll-Text (für Forced Alignment &amp; Mundkinematik):
+        <select id="fm-target" style="width:100%;margin-top:4px;padding:9px 12px;border-radius:12px;border:1.5px solid rgba(58,42,28,.25);font:700 14.5px Nunito,sans-serif;background:#fff">
+          <option value="Tür – Tier">Wortpaar: Tür – Tier (Lippenrundung)</option>
+          <option value="lösen – lesen">Wortpaar: lösen – lesen (Lippenrundung)</option>
+          <option value="Tasse – Tasche">Wortpaar: Tasse – Tasche</option>
+          <option value="Die müde Frau öffnet die grüne Tür.">Satz: Die müde Frau öffnet die grüne Tür.</option>
+          <option value="Vier Frauen waschen weiße Wäsche.">Satz: Vier Frauen waschen weiße Wäsche.</option>
+        </select>
+      </label>
+
+      <div class="fm-drop">
+        <label for="fm-file" style="display:block;font:800 15px Nunito,sans-serif;cursor:pointer;margin-bottom:8px">
+          2. Video auswählen (MP4, MOV, WebM)
+        </label>
+        <input id="fm-file" type="file" accept="video/*" style="max-width:100%;font:700 13px Nunito,sans-serif">
+      </div>
+
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
+        <button type="button" class="btn" id="fm-run" style="font-size:17px;padding:.75em 1.4em">Auswerten</button>
+        <button type="button" class="btn quiet" id="fm-cam" style="font-size:15.5px;padding:.75em 1.2em">Live-Kamera (3 s)</button>
+      </div>
+      <div class="ph-privacy" id="fm-endpoint-info" style="margin-top:10px"></div>
+    </section>
+
+    <section class="ph-panel" style="text-align:left">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+        <strong style="font:650 21px Fraunces,serif">Ergebnisvideo &amp; Ampelfeedback</strong>
+        <span style="font:800 12.5px Nunito,sans-serif;color:#5c452d" id="fm-mode-badge">Vorschau</span>
+      </div>
+      <div class="fm-video-box" id="fm-vbox">
+        <span style="padding:18px;text-align:center;font:700 14.5px Nunito,sans-serif">Lade links ein Video hoch oder starte eine kurze Kameraaufnahme. Hier erscheint das synchronisierte Ergebnisvideo.</span>
+      </div>
+      <div class="fm-ampel-bar" id="fm-ampel" aria-label="Zeitliches Ampelfeedback"></div>
+      <div id="fm-detail" style="margin-top:10px;font:700 14.5px/1.35 Nunito,sans-serif;min-height:1.5em"></div>
+    </section>
+  </div>
+</main>
+<script type="module" src="js/fotomodul.js"></script>
+</body></html>

@@ -6,7 +6,8 @@
 import { stage, Assets, Container, Sprite, MeshPlane, Graphics, painted, glowTexture, glow, Sparks, clamp, mix, rnd } from './stage.js';
 import { Voice } from './voice.js';
 import { add } from './licht.js';
-import { mountExerciseShell, loadCalibration, saveCalibration, scoreToLevel, emitAttemptResult } from './phonia_core.js';
+import { mountExerciseShell, loadEndpoints, loadCalibration, saveCalibration, scoreToLevel, emitAttemptResult } from './phonia_core.js';
+import { evaluateFlightProsody } from './adapters/prosody_ballon.js';
 
 const Q = new URLSearchParams(location.search), demo = Q.has('demo');
 if (self !== top) document.body.classList.add('frame');
@@ -310,6 +311,7 @@ async function startFlight() {
   B.y = normToWorldY(targetCurveNorm(st.curve, 0));
   B.targetY = B.y;
   B.flying = true;
+  voice.beginCapture({ autoStopSilenceMs: 0, maxDurationMs: Math.round((st.durationSec || 6) * 1000 + 1500) });
 
   $('#bal-status').textContent = 'Flug läuft';
   $('#bal-status').className = 'ph-status-tag rec';
@@ -327,8 +329,9 @@ async function startFlight() {
   }
 }
 
-function finishFlight() {
+async function finishFlight() {
   B.flying = false;
+  const cap = voice.finishCapture();
   const st = currentStage();
   if (B.voicedMs < 250) {
     $('#bal-status').textContent = 'Keine Stimme erkannt';
@@ -359,6 +362,14 @@ function finishFlight() {
   $('#bal-sub').textContent = pct >= 65
     ? 'Schön gleichmäßig in der Bahn geflogen!'
     : 'Gute Annäherung! Folge der hellen Bahn ruhig mit deiner Tonhöhe.';
+
+  try {
+    const endpoints = await loadEndpoints();
+    const extProsody = await evaluateFlightProsody(endpoints, cap.wav, st);
+    if (extProsody && extProsody.hint) {
+      $('#bal-sub').textContent += ` (Prosodie-Backend: ${extProsody.hint})`;
+    }
+  } catch {}
 
   const hasNext = B.stageIdx + 1 < cfg.ballon.stages.length;
   $('#row').innerHTML = `
