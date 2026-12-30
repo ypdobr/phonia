@@ -1,4 +1,21 @@
-{$PHONIA_DOMAIN::80} {
+{
+    on_demand_tls {
+        ask http://phonia:7860/api/tls-check
+    }
+}
+
+:80 {
+    encode gzip
+    request_body {
+        max_size 150MB
+    }
+    reverse_proxy phonia:7860
+}
+
+https:// {
+    tls {
+        on_demand
+    }
     encode gzip
     request_body {
         max_size 150MB

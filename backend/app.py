@@ -15,7 +15,7 @@ import os
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -49,6 +49,20 @@ app.add_middleware(
 app.include_router(phoneme_router)
 app.include_router(prosody_router)
 app.include_router(fotomodul_router)
+
+
+@app.get("/api/tls-check")
+def tls_check(domain: str = "") -> dict:
+    d = domain.strip().lower()
+    allowed_env = (os.environ.get("PHONIA_DOMAIN") or "").strip().lower()
+    if (
+        "phonia" in d
+        or "sprachtraining" in d
+        or d.endswith((".sslip.io", ".nip.io", ".fh-swf.de"))
+        or (allowed_env and d == allowed_env)
+    ):
+        return {"ok": True, "domain": d}
+    raise HTTPException(status_code=403, detail="Unauthorized domain")
 
 
 @app.get("/api/health")
