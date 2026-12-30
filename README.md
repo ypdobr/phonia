@@ -1,24 +1,23 @@
-# PHONIA, ein Dorf voller Sprechspiele
+# PHONIA · Fünf Sprechübungen im Dorf
 
-Ausprobieren: https://ypdobr.github.io/phonia/
+Live ausprobieren: https://ypdobr.github.io/phonia/
+Ohne Mikrofon (mit Beispielstimme): https://ypdobr.github.io/phonia/?demo
 
-Ein Prototyp für Erwachsene, die ihre Aussprache, Satzmelodie und Sprechpausen üben möchten. Jedes Haus im Dorf ist ein interaktives Spiel mit Gebärdensprach-Anleitung (DGS), Auswertung (0 bis 100) und fünfdimensionalem Messvektor.
+PHONIA macht sichtbar, was die eigene Stimme gerade tut. Im Dorf stehen fünf Sprechübungen in drei Schwierigkeitsstufen bereit:
 
-| Station | Was man tut | Was ausgewertet wird |
-|---|---|---|
-| Laden | Tasse, Tasche, Kasse bestellen | Lautkontraste, Zielnähe und Stimmpegel |
-| Ballonfahrt | Summen, dann einen Satz als Frage oder Aussage sprechen | Tonhöhe (F0) und Satzmelodie in Halbtönen |
-| Mühle | Sätze mit ruhigen Gliederungspausen sprechen | Sprechtempo (Silben/s) und Pausenlänge |
-| Fotostudio | Tür, Tier, lösen, lesen vor der Kamera sprechen | Lippenrundung und Mundbreite |
-| Lesebuch | Ganze Sätze und Minimalpaare vorlesen | Wort-für-Wort-Auswertung, GOP, CARinA-50, PanPhon-Vektor und Wellenform |
-| Team & REST-API | Modul-Login für externe Analyse-Endpunkte | Anbindung von `/analyse`, `/prosodie` und `/mundbild` |
+| Nr. | Übung | Stufe | Geübt wird | Auswertung |
+|---|---|---|---|---|
+| 1 | Mühlrad (`muehle.html`) | leicht | Lautstärke im Zielring halten | live im Browser |
+| 2 | Brücke bauen (`bruecke.html`) | leicht | Vokale und haltbare Laute halten | live im Browser, Phase 2 mit Lautnähe |
+| 3 | Ballonfahrt (`ballon.html`) | leicht | Tonhöhe in einer vorgegebenen Bahn steuern | live im Browser |
+| 4 | Hüpfpfad (`huepfpfad.html`) | mittel | 10 Wörter verständlich über Steine sprechen | nach jedem Wort (`POST /v1/analyses` oder Mock) |
+| 5 | Satz-Puzzle (`satzpuzzle.html`) | schwer | Ganze Sätze zu einem 12-Teile-Bild zusammensetzen | nach jedem Satz (`POST /v1/analyses` oder Mock) |
 
-Standardmäßig werden Mikrofon und Kamera ausschließlich lokal im Browser ausgewertet. Es wird nichts gespeichert und nichts verschickt (`Content-Security-Policy` blockiert Drittserver). Nur wer im Team-Portal ausdrücklich einen eigenen Analyse-Server verbindet, sendet Testaufnahmen an diese eigene Adresse.
+Über den Schalter **Hintergrund aus** oben rechts lässt sich eine ruhige, kontraststarke Darstellung einschalten. Unter **Team** lassen sich alle Schwellenwerte, der Lautstärkebereich (`minDbfs` / `maxDbfs`), sämtliche Mock-Fälle und die Backend-Adresse ohne Codeänderung einstellen.
 
-Das ist ein Studienprojekt und kein Medizinprodukt.
+Dies ist ein Hochschul-Studienprojekt und kein Medizinprodukt.
 
-## Selbst starten
+## Lokal starten
 
-Im Ordner `python -m http.server 8000` aufrufen und dann http://localhost:8000 öffnen. Ohne Mikrofon und Kamera läuft jede Station mit `?demo` an der Adresse.
-
+Im Ordner `python -m http.server 8000` aufrufen und http://localhost:8000 öffnen.
 Alle eingesetzten Open-Source-Bibliotheken und Medienlizenzen stehen in [LIZENZEN.md](LIZENZEN.md).

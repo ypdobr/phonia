@@ -1,14 +1,72 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src 'self' http://localhost:* https://*.trycloudflare.com https://*.fh-swf.de https: data: blob:"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PHONIA · Die Mühle</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="css/common.css">
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src 'self' http://localhost:* https://*.trycloudflare.com https://*.fh-swf.de https: data: blob:"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PHONIA · Mühlrad</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="css/common.css">
 <style>
-.bubble{position:fixed;left:0;top:0;transform-origin:14% 110%;background:#fffaf0;color:var(--ink);border-radius:34px;padding:18px 26px 20px;display:grid;justify-items:center;gap:4px;box-shadow:0 14px 44px rgba(20,14,30,.4);min-width:150px;max-width:min(380px,82vw);text-align:center;opacity:0;scale:.6;transition:opacity .25s,scale .42s cubic-bezier(.3,1.6,.5,1);z-index:3;pointer-events:none}
-.bubble.on{opacity:1;scale:1}.bubble:after{content:"";position:absolute;left:var(--t,38px);bottom:-30px;width:44px;height:34px;background:#fffaf0;clip-path:polygon(0 0,100% 0,10% 100%)}
-.bubble b{font:600 clamp(24px,2.1vw,34px)/1.15 Fraunces,serif}.bubble span{font-weight:700;font-size:clamp(17px,1.35vw,22px);opacity:.8}
-.card{background:linear-gradient(#fffaf0,#f8ead0);color:var(--ink);border-radius:28px;padding:12px 30px 14px;box-shadow:0 0 0 0 rgba(255,214,140,0),0 16px 44px rgba(20,14,30,.5);transition:box-shadow .12s,opacity .4s,transform .5s;max-width:94vw}
-.card.turn{box-shadow:0 0 0 calc(5px + var(--v,0)*22px) rgba(255,207,122,.55),0 16px 44px rgba(20,14,30,.5)}
-.card p{margin:0;display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:2px 12px;font:600 clamp(22px,2.3vw,40px)/1.15 Fraunces,serif;letter-spacing:-.01em}.card p b{font-weight:600;border-radius:14px;padding:.06em .24em;transition:background .25s,color .25s}.card p b.now{background:#ffe2a6}.card p b.ok{color:#5f7347}
-.card p img{height:clamp(28px,2.9vw,48px);opacity:.42;transition:.3s;filter:saturate(.6)}.card p img.ok{opacity:1;filter:none;transform:scale(1.14)}.card small{display:block;font:700 clamp(16px,1.25vw,20px)/1.25 Nunito,sans-serif;opacity:.78;margin-top:6px}
-.ui{padding-bottom:2.4vh}.title{margin-bottom:6px}.shade{position:fixed;left:0;right:0;bottom:0;height:36vh;background:linear-gradient(transparent,rgba(18,14,32,.66));pointer-events:none}
-</style></head><body><div class="veil">PHONIA</div><div class="shade"></div><a class="home" href="index.html">Dorf</a>
+.shade{position:fixed;left:0;right:0;bottom:0;height:38vh;background:linear-gradient(transparent,rgba(16,12,26,.72));pointer-events:none;z-index:2}
+.bubble{position:fixed;left:0;top:0;transform-origin:14% 110%;background:#fff9ee;color:var(--ink);border:2px solid rgba(58,42,28,.2);border-radius:28px;padding:14px 22px 16px;display:grid;justify-items:center;gap:3px;box-shadow:0 14px 40px rgba(18,12,26,.44);min-width:160px;max-width:min(360px,84vw);text-align:center;opacity:0;scale:.7;transition:opacity .22s,scale .36s cubic-bezier(.3,1.5,.5,1);z-index:4;pointer-events:none}
+.bubble.on{opacity:1;scale:1}
+.bubble:after{content:"";position:absolute;left:var(--t,36px);bottom:-24px;width:36px;height:26px;background:#fff9ee;clip-path:polygon(0 0,100% 0,12% 100%)}
+.bubble b{font:650 clamp(21px,1.9vw,30px)/1.15 Fraunces,serif}
+.bubble span{font-weight:700;font-size:clamp(15px,1.25vw,19px);color:#5a432c}
+
+.mill-panel{display:grid;grid-template-columns:138px 1fr;gap:20px;align-items:center;text-align:left;width:min(690px,94vw)}
+@media(max-width:580px){.mill-panel{grid-template-columns:1fr;justify-items:center;text-align:center}}
+.ring-wrap{display:flex;flex-direction:column;align-items:center;gap:6px}
+.ring-svg{width:128px;height:128px;display:block;overflow:visible}
+.ring-state-lbl{font:800 15px/1.15 Nunito,sans-serif;padding:4px 12px;border-radius:999px;text-align:center;white-space:nowrap}
+.ring-state-lbl.none{background:#e7e2da;color:#3d3833;border:1.5px solid #8a837b}
+.ring-state-lbl.quiet{background:#fbf0cd;color:#5f4208;border:1.5px dashed #c48816}
+.ring-state-lbl.good{background:#dcefd1;color:#1f4712;border:2px solid #4d7a38}
+.ring-state-lbl.loud{background:#fadbd3;color:#781f0e;border:2px double #c4452b}
+
+.prompt-word{font:650 clamp(32px,3.8vw,54px)/1.05 Fraunces,serif;color:var(--ink);margin:4px 0}
+.sack-meter{margin-top:10px;background:#efe3cc;border-radius:999px;height:18px;overflow:hidden;border:1.5px solid rgba(58,42,28,.2);position:relative}
+.sack-fill{height:100%;width:0%;background:linear-gradient(90deg,#5f8d46,#436e2e);transition:width .1s linear}
+.sack-meta{display:flex;justify-content:space-between;font:800 13px/1.2 Nunito,sans-serif;color:#4f3a24;margin-top:5px}
+body.hc-mode .sack-meter{background:#222c38!important;border-color:#ffd269!important}
+body.hc-mode .sack-fill{background:#52d17c!important}
+body.hc-mode .prompt-word,body.hc-mode .sack-meta{color:#ffffff!important}
+</style></head><body>
+<div class="veil">PHONIA</div>
+<div class="shade"></div>
+<a class="home" href="index.html">Dorf</a>
+<div class="ph-stage-tabs" id="stage-tabs" role="tablist" aria-label="Schwierigkeitsstufen"></div>
 <div class="bubble" id="bubble" aria-live="polite"></div>
-<main class="ui"><div class="say title fade" id="say"></div><div class="card fade off" id="card"></div><div class="row fade" id="row"></div></main>
-<script src="vendor/gsap.min.js"></script><script type="module" src="js/muehle.js"></script></body></html>
+
+<main class="ui">
+  <section class="ph-panel mill-panel" id="mill-card" aria-live="polite">
+    <div class="ring-wrap">
+      <svg class="ring-svg" viewBox="0 0 130 130" role="img" aria-labelledby="ring-desc">
+        <title id="ring-desc">Lautstärke-Zielring</title>
+        <!-- Outer reference boundary -->
+        <circle cx="65" cy="65" r="58" fill="none" stroke="rgba(58,42,28,.12)" stroke-width="1.5" stroke-dasharray="3 4"/>
+        <!-- Fixed Target Ring (Radius 40) -->
+        <circle id="target-ring" cx="65" cy="65" r="40" fill="rgba(77,122,56,.08)" stroke="#3a2a1c" stroke-width="3"/>
+        <!-- Live Voice Circle (size + stroke pattern + symbol changes with state so grayscale works) -->
+        <circle id="voice-circle" cx="65" cy="65" r="10" fill="#8a837b" stroke="#5c564f" stroke-width="2.5"/>
+        <!-- Grayscale-accessible center state glyph -->
+        <path id="state-glyph" d="" fill="none" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span class="ring-state-lbl none" id="ring-label">Sprich los.</span>
+    </div>
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <span class="ph-status-tag" id="step-badge">Aufgabe 1</span>
+        <span style="font:800 13px Nunito,sans-serif;color:#5a432c" id="sacks-count">Mehlsäcke: 0</span>
+      </div>
+      <div class="prompt-word" id="prompt-word">aaa</div>
+      <div style="font:700 16px/1.3 Nunito,sans-serif" id="prompt-sub">Halte den Laut ruhig im Zielring.</div>
+      <div class="sack-meter" aria-label="Fortschritt Mehlsack">
+        <div class="sack-fill" id="sack-fill"></div>
+      </div>
+      <div class="sack-meta">
+        <span id="sack-sec">0,0 / 3,0 s im Zielring</span>
+        <span id="db-readout">Ruhe</span>
+      </div>
+      <div id="team-open-note"></div>
+      <div class="ph-privacy" id="privacy-line"></div>
+    </div>
+  </section>
+  <div class="row" id="row"></div>
+</main>
+<script src="vendor/gsap.min.js"></script>
+<script type="module" src="js/muehle.js"></script>
+</body></html>

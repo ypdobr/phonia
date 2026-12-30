@@ -1,4 +1,4 @@
-// Static web space connector: voice and camera stay 100% on the device unless an external REST Gateway was explicitly set in team.html.
+// Static web space connector: voice stays on the device unless an external Analysis Backend was explicitly configured.
 const getBase=()=>{try{return (localStorage.getItem('phonia.api.gateway')||'').trim().replace(/\/+$/,'')}catch{return ''}}
 const json=async(u,o)=>{const r=await fetch(u,o);if(!r.ok||!/json/.test(r.headers.get('content-type')||''))throw Error(u+' '+r.status);return r.json()}
 export const pictures=()=>fetch('js/bilder.json').then(r=>r.json()),serverOnline=async()=>{const b=getBase();return b?json(b+'api/health').then(()=>true,()=>false):false},ready=async()=>true

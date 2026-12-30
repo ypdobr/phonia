@@ -1,4 +1,5 @@
-// Unified PHONIA Scoring, 5D Vector, Accessibility High-Contrast/Background-Off Toggle (22.12 Protocol), and Optional Tech Mode — zero emojis.
+// Unified PHONIA Reading-Progress Scoring Ziffern (Genauigkeit %, Sicher, Laut-Hinweis, Versuche),
+// 5D Vector, High-Contrast/Background-Off Toggle (22.12 Protocol), and Optional Tech Mode — zero emojis.
 import WaveSurfer from '../vendor/wavesurfer/wavesurfer.esm.js'
 import { lights } from './licht.js'
 import { mountDGSGuide } from './dgs.js'
@@ -22,14 +23,14 @@ export function getAdminConfig() {
       wMelodie: 15,
       wPegel: 10,
       villageTitle: 'PHONIA',
-      villageSub: 'Wohin möchtest du?',
+      villageSub: 'Wähle ein Haus (1 bis 5)',
       dgsAuto: true,
       dgsSpeed: 0.85,
       highContrast: false,
       techMode: false
     }, JSON.parse(localStorage.getItem('phonia.admin.cfg') || '{}'));
   } catch {
-    return { passThreshold: 78, nearThreshold: 52, wLaute: 50, wFluss: 25, wMelodie: 15, wPegel: 10, villageTitle: 'PHONIA', villageSub: 'Wohin möchtest du?', dgsAuto: true, dgsSpeed: 0.85, highContrast: false, techMode: false };
+    return { passThreshold: 78, nearThreshold: 52, wLaute: 50, wFluss: 25, wMelodie: 15, wPegel: 10, villageTitle: 'PHONIA', villageSub: 'Wähle ein Haus (1 bis 5)', dgsAuto: true, dgsSpeed: 0.85, highContrast: false, techMode: false };
   }
 }
 
@@ -48,7 +49,7 @@ export function toggleContrastMode() {
 
 const clamp = (v, a = 0, b = 100) => Math.max(a, Math.min(b, Math.round(v)));
 export const stufe = s => { const c = getAdminConfig(); return s >= c.passThreshold ? 'passt' : s >= c.nearThreshold ? 'fast' : 'noch nicht'; };
-export const stufeLabel = s => { const c = getAdminConfig(); return s >= c.passThreshold ? 'Sicher erkannt' : s >= c.nearThreshold ? 'Fast erreicht' : 'Weiter üben'; };
+export const stufeLabel = s => { const c = getAdminConfig(); return s >= c.passThreshold ? 'Sicher erkannt' : s >= c.nearThreshold ? 'Fast erreicht' : 'Laut-Hinweis'; };
 export const stufeClass = s => { const c = getAdminConfig(); return s >= c.passThreshold ? 'passt' : s >= c.nearThreshold ? 'fast' : 'ueben'; };
 
 export function loadProfile() {
@@ -71,6 +72,16 @@ export function overallScore(p = loadProfile()) {
   const vals = AXES.map(a => p.axes[a.id]).filter(v => typeof v === 'number');
   if (!vals.length) return null;
   return clamp(vals.reduce((a, b) => a + b, 0) / vals.length);
+}
+
+export function computeZiffern(p = loadProfile(), sceneFilter = '') {
+  const cfg = getAdminConfig();
+  const list = sceneFilter ? p.attempts.filter(a => a.scene === sceneFilter) : p.attempts;
+  const total = list.length;
+  const sicher = list.filter(a => a.score >= cfg.passThreshold).length;
+  const hinweis = total - sicher;
+  const accuracy = total ? clamp(list.reduce((s, a) => s + a.score, 0) / total) : overallScore(p);
+  return { total, sicher, hinweis, accuracy };
 }
 
 let hudUpdater = null, toastWave = null, modalWave = null, lastBlobUrl = null;
@@ -105,7 +116,7 @@ export function buildBewertung({ scene, item, ebene = 'wort', metrics = [], hinw
   active.forEach(m => { gewichte[m.id || m.schemaId] = +(m.weight || 1).toFixed(2); });
   return {
     schema: 'phonia.bewertung/1',
-    version: '1.9',
+    version: '2.0',
     aufnahme: `${scene}_${Date.now()}`,
     item: String(item || scene),
     ebene,
@@ -164,12 +175,12 @@ export function recordAttempt({ scene, title, score, axes = {}, chips = [], hint
     bewertung: bewertung || buildBewertung({ scene, item: title, metrics: [{ score: s, schemaId: 'phonemgenauigkeit' }], hinweis: hint })
   };
   p.attempts.unshift(entry);
-  if (p.attempts.length > 25) p.attempts.length = 25;
+  if (p.attempts.length > 30) p.attempts.length = 30;
   saveProfile(p);
   if (lastBlobUrl && blob) { URL.revokeObjectURL(lastBlobUrl); lastBlobUrl = null; }
   const playSrc = blob ? (lastBlobUrl = URL.createObjectURL(blob)) : audioUrl;
   hudUpdater?.();
-  showToast(entry, playSrc);
+  showToast(entry, playSrc, p);
   if (window.phoniaSentence) {
     if (s >= getAdminConfig().passThreshold) window.phoniaSentence('laden_gut');
     else window.phoniaSentence('laden_nochmal', hint || undefined);
@@ -177,7 +188,7 @@ export function recordAttempt({ scene, title, score, axes = {}, chips = [], hint
   return entry;
 }
 
-function showToast(entry, playSrc) {
+function showToast(entry, playSrc, profile) {
   let el = document.getElementById('ph-score-toast');
   if (!el) {
     el = document.createElement('aside');
@@ -187,19 +198,25 @@ function showToast(entry, playSrc) {
   }
   if (toastWave) { try { toastWave.destroy(); } catch {} toastWave = null; }
   const cfg = getAdminConfig();
+  const z = computeZiffern(profile, entry.scene);
   el.hidden = false;
   el.innerHTML = `
     <div class="ph-toast-hd">
       <div>
         <span class="ph-badge ${stufeClass(entry.score)}">${stufeLabel(entry.score)}</span>
-        <div style="font:800 15px/1.25 Nunito,sans-serif;margin-top:4px">${entry.title}</div>
+        <div style="font:800 15.5px/1.22 Nunito,sans-serif;margin-top:4px">${entry.title}</div>
       </div>
       <div style="text-align:right">
-        <div class="ph-score-num">${entry.score}<small style="font-size:14px;opacity:.65">/100</small></div>
-        <button type="button" class="ph-icon-btn alt" id="ph-toast-more" style="margin-top:4px">Auswertung</button>
+        <div class="ph-score-num">${entry.score}%</div>
+        <div style="font:800 10.5px/1 Nunito,sans-serif;text-transform:uppercase;letter-spacing:.04em;opacity:.72">Genauigkeit</div>
       </div>
     </div>
-    ${entry.hint ? `<div style="margin-top:7px;font:700 13.5px/1.35 Nunito,sans-serif">${entry.hint}</div>` : ''}
+    <div class="ph-ziffern-grid" aria-label="Auswertungs-Ziffern">
+      <div class="ph-zbox ok"><b>${z.sicher}</b><span>Sicher</span></div>
+      <div class="ph-zbox ${z.hinweis > 0 ? 'warn' : ''}"><b>${z.hinweis}</b><span>Laut-Hinweis</span></div>
+      <div class="ph-zbox"><b>${z.accuracy ?? entry.score}%</b><span>Schnitt (${z.total})</span></div>
+    </div>
+    ${entry.hint ? `<div style="margin-top:8px;font:700 13.5px/1.35 Nunito,sans-serif">${entry.hint}</div>` : ''}
     ${cfg.techMode ? `<div class="ph-toast-metrics">
       ${entry.chips.map(([k, v]) => `<span class="ph-chip">${k}: <strong>${v}</strong></span>`).join('')}
     </div>
@@ -207,8 +224,12 @@ function showToast(entry, playSrc) {
     ${playSrc ? `<div class="ph-wave-wrap">
       <button type="button" class="ph-icon-btn" id="ph-toast-play" aria-label="Aufnahme abspielen">Anhören</button>
       <div class="ph-wave-box" id="ph-toast-wave"></div>
-      <button type="button" class="ph-icon-btn alt" id="ph-toast-close" aria-label="Ausblenden">Schließen</button>
-    </div>` : `<div style="text-align:right;margin-top:6px"><button type="button" class="ph-icon-btn alt" id="ph-toast-close">Schließen</button></div>`}
+      <button type="button" class="ph-icon-btn alt" id="ph-toast-more">Details</button>
+      <button type="button" class="ph-icon-btn alt" id="ph-toast-close" aria-label="Ausblenden">×</button>
+    </div>` : `<div style="display:flex;justify-content:flex-end;gap:6px;margin-top:8px">
+      <button type="button" class="ph-icon-btn alt" id="ph-toast-more">Details</button>
+      <button type="button" class="ph-icon-btn alt" id="ph-toast-close">Schließen</button>
+    </div>`}
   `;
   el.querySelector('#ph-toast-close').onclick = () => { el.hidden = true; };
   el.querySelector('#ph-toast-more').onclick = () => openScoreModal(playSrc);
@@ -245,21 +266,25 @@ export function openScoreModal(playSrc = lastBlobUrl) {
   if (modalWave) { try { modalWave.destroy(); } catch {} modalWave = null; }
   const p = loadProfile();
   const cfg = getAdminConfig();
-  const total = overallScore(p);
+  const z = computeZiffern(p);
   const last = p.attempts[0];
   bg.hidden = false;
-  bg.innerHTML = `<div class="ph-modal" role="dialog" aria-modal="true" aria-label="PHONIA Auswertung">
+  bg.innerHTML = `<div class="ph-modal" role="dialog" aria-modal="true" aria-label="PHONIA Auswertung und Ziffern">
     <header>
       <div>
-        <h2>Übersicht &amp; Fortschritt</h2>
-        <small>${lights()} von 19 Lichtern im Dorf aktiv</small>
+        <h2>Auswertungs-Ziffern &amp; Fortschritt</h2>
+        <small>${lights()} von 19 Lichtern im Dorf aktiv · ${z.total} gesprochene Übungen</small>
       </div>
       <button type="button" class="ph-close" id="ph-sc-x" aria-label="Schließen">×</button>
     </header>
+    <div class="ph-ziffern-grid" style="margin:0 0 18px">
+      <div class="ph-zbox"><b style="font-size:28px">${z.accuracy !== null ? z.accuracy + '%' : '–'}</b><span>Genauigkeit gesamt</span></div>
+      <div class="ph-zbox ok"><b style="font-size:28px">${z.sicher}</b><span>Sicher gesprochen</span></div>
+      <div class="ph-zbox ${z.hinweis > 0 ? 'warn' : ''}"><b style="font-size:28px">${z.hinweis}</b><span>Mit Laut-Hinweis</span></div>
+    </div>
     <div class="ph-vec-grid">
       <div style="text-align:center">
         ${radarSVG(p.axes)}
-        <div style="font:800 15px Nunito,sans-serif">Gesamtwert: <strong style="font:650 24px Fraunces,serif">${total ?? '–'}${total !== null ? ' / 100' : ''}</strong></div>
       </div>
       <div>
         ${AXES.map(a => {
@@ -274,13 +299,13 @@ export function openScoreModal(playSrc = lastBlobUrl) {
           <a class="ph-icon-btn" href="lesebuch.html${location.search.includes('demo') ? '?demo' : ''}" style="text-decoration:none">Zum Lesebuch</a>
           <button type="button" class="ph-icon-btn alt" id="ph-toggle-tech">${cfg.techMode ? 'Technik-Modus ausblenden' : 'Technik-Modus (Therapeut/Debug)'}</button>
           <a class="ph-icon-btn alt" href="team.html" style="text-decoration:none">Admin &amp; Modelle</a>
-          <button type="button" class="ph-icon-btn alt" id="ph-sc-reset">Verlauf leeren</button>
+          <button type="button" class="ph-icon-btn alt" id="ph-sc-reset">Ziffern zurücksetzen</button>
         </div>
       </div>
     </div>
     ${last ? `<div style="margin-top:18px;border-top:1px solid rgba(120,100,80,.2);padding-top:14px">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-        <strong>Letzter Versuch: ${last.title} (${last.score}/100 · ${stufeLabel(last.score)})</strong>
+        <strong>Letzter Versuch: ${last.title} (${last.score}% · ${stufeLabel(last.score)})</strong>
         ${cfg.techMode ? `<span style="font:800 12px Nunito,sans-serif">Quelle: ${last.sourceLabel || 'Standard'}</span>` : ''}
       </div>
       ${last.hint ? `<p style="margin:6px 0 0;font:700 14px Nunito,sans-serif">${last.hint}</p>` : ''}
@@ -330,8 +355,8 @@ export async function mountVillageHUD(sceneKey = 'dorf') {
   if (sceneKey === 'laden') document.body.classList.add('has-shop-list');
   if (sceneKey === 'dorf') {
     const h1 = document.querySelector('h1');
-    if (h1 && (cfg.villageTitle || cfg.villageSub)) {
-      h1.innerHTML = `${cfg.villageTitle || 'PHONIA'}<small>${cfg.villageSub || 'Wohin möchtest du?'}</small>`;
+    if (h1) {
+      h1.innerHTML = `${cfg.villageTitle || 'PHONIA'}<small>${cfg.villageSub || 'Wähle ein Haus (1 bis 5)'}</small>`;
     }
   }
   const guide = await mountDGSGuide(sceneKey);
@@ -340,28 +365,30 @@ export async function mountVillageHUD(sceneKey = 'dorf') {
     nav = document.createElement('nav');
     nav.id = 'ph-top-hud';
     nav.className = 'ph-hud';
-    nav.setAttribute('aria-label', 'PHONIA Steuerung');
+    nav.setAttribute('aria-label', 'PHONIA Steuerung und Auswertungs-Ziffern');
     document.body.append(nav);
   }
   const q = location.search.includes('demo') ? '?demo' : '';
   function refresh() {
     const p = loadProfile();
     const curCfg = getAdminConfig();
-    const sc = overallScore(p);
-    const bars = AXES.map(a => `<i style="height:${Math.max(22, p.axes[a.id] ?? 26)}%"></i>`).join('');
+    const z = computeZiffern(p, sceneKey === 'dorf' ? '' : sceneKey);
     nav.innerHTML = `
-      <button type="button" class="ph-pill gold" id="ph-btn-dgs" title="Ganze Anleitungssätze in Deutscher Gebärdensprache">
-        <span>Gebärdensprache (DGS)</span>
+      <button type="button" class="ph-pill gold" id="ph-btn-dgs" title="Hilfe 1-2-3 und 3D-Gebärdenavatar (DGS)">
+        <span>Hilfe &amp; DGS</span>
       </button>
-      ${sceneKey !== 'lesebuch' ? `<a class="ph-pill" href="lesebuch.html${q}" title="Lesebuch mit Wort- und Lautauswertung"><span>Lesebuch</span></a>` : ''}
-      <button type="button" class="ph-pill" id="ph-btn-hc" aria-pressed="${curCfg.highContrast}" title="Hoher Kontrast und ruhiger Hintergrund für Seheinschränkungen">
+      <button type="button" class="ph-pill" id="ph-btn-score" title="Genauigkeit und Ziffern anzeigen">
+        <span class="ph-hud-ziff">
+          <span>Genauigkeit <b>${z.accuracy !== null ? z.accuracy + '%' : '–'}</b></span>
+          <span class="ph-zdot ok">${z.sicher} Richtig</span>
+          ${z.hinweis > 0 ? `<span class="ph-zdot warn">${z.hinweis} Hinweis</span>` : ''}
+        </span>
+      </button>
+      ${sceneKey !== 'lesebuch' ? `<a class="ph-pill" href="/lesebuch.html${q}" title="Satz-Auswertung mit Ziffern"><span>Lesebuch</span></a>` : ''}
+      <button type="button" class="ph-pill" id="ph-btn-hc" aria-pressed="${curCfg.highContrast}" title="Hoher Kontrast und Hintergrund abschalten">
         <span>${curCfg.highContrast ? 'Hintergrund ein' : 'Kontrast'}</span>
       </button>
-      <button type="button" class="ph-pill" id="ph-btn-score" title="Fortschritt und Punktzahl">
-        <span class="ph-bars">${bars}</span>
-        <span>Punkte <b>${sc !== null ? sc : '–'}</b></span>
-      </button>
-      <a class="ph-pill" href="team.html" title="Anmeldung für Einstellungen und Backend-Modelle"><span>Admin</span></a>
+      <a class="ph-pill" href="team.html" title="Admin-Anmeldung und Team-Backend"><span>Admin</span></a>
     `;
     nav.querySelector('#ph-btn-dgs').onclick = () => guide.open('saetze');
     nav.querySelector('#ph-btn-hc').onclick = () => { toggleContrastMode(); refresh(); };

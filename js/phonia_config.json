@@ -1,0 +1,289 @@
+{
+  "scoreLevels": {
+    "sehr_gut": 0.85,
+    "gut": 0.65,
+    "fast": 0.45
+  },
+  "analysisTimeoutMs": 8000,
+  "maxAttempts": 3,
+  "backendUrl": null,
+  "useMock": true,
+  "muehlrad": {
+    "minDbfs": null,
+    "maxDbfs": null,
+    "defaultMinDbfs": -35,
+    "defaultMaxDbfs": -14,
+    "holdMs": 200,
+    "sackMs": 3000,
+    "stages": [
+      {
+        "id": "m1",
+        "label": "Stufe 1: Laut halten",
+        "items": [
+          { "id": "m1_a", "prompt": "aaa", "sub": "Halte den Laut ruhig im grünen Ring.", "signVideoUrl": "/signs/sprechen.mp4" },
+          { "id": "m1_i", "prompt": "iii", "sub": "Halte den Laut ruhig im grünen Ring.", "signVideoUrl": "/signs/sprechen.mp4" },
+          { "id": "m1_u", "prompt": "uuu", "sub": "Halte den Laut ruhig im grünen Ring.", "signVideoUrl": "/signs/sprechen.mp4" },
+          { "id": "m1_m", "prompt": "mmm", "sub": "Summe ruhig im grünen Ring.", "signVideoUrl": "/signs/stimme.mp4" }
+        ]
+      },
+      {
+        "id": "m2",
+        "label": "Stufe 2: Kurze Sätze",
+        "items": [
+          { "id": "m2_hallo", "prompt": "Hallo.", "sub": "Sprich in angenehmer Lautstärke.", "signVideoUrl": "/signs/willkommen.mp4" },
+          { "id": "m2_morgen", "prompt": "Guten Morgen.", "sub": "Sprich ruhig im Zielring.", "signVideoUrl": "/signs/gut.mp4" },
+          { "id": "m2_danke", "prompt": "Danke.", "sub": "Sprich deutlich im Zielring.", "signVideoUrl": "/signs/gut.mp4" }
+        ]
+      },
+      {
+        "id": "m3",
+        "label": "Stufe 3: Leise und lauter",
+        "items": [
+          { "id": "m3_leise", "prompt": "Kannst du mich hören?", "mode": "leise_start", "sub": "Erst ruhig beginnen, dann im grünen Ring sprechen.", "signVideoUrl": "/signs/laut.mp4" }
+        ]
+      }
+    ]
+  },
+  "bruecke": {
+    "usePhonemeScore": false,
+    "holdMs": [1500, 2000, 2000],
+    "gapMs": 200,
+    "stages": [
+      {
+        "id": "b1",
+        "label": "Stufe 1: Ein Laut",
+        "holdMs": 1500,
+        "sounds": [
+          { "id": "b1_a1", "display": "aaa", "phoneme": "aː", "signVideoUrl": "/signs/sprechen.mp4" },
+          { "id": "b1_a2", "display": "aaa", "phoneme": "aː", "signVideoUrl": "/signs/sprechen.mp4" },
+          { "id": "b1_u1", "display": "uuu", "phoneme": "uː", "signVideoUrl": "/signs/mund.mp4" },
+          { "id": "b1_u2", "display": "uuu", "phoneme": "uː", "signVideoUrl": "/signs/mund.mp4" }
+        ]
+      },
+      {
+        "id": "b2",
+        "label": "Stufe 2: Vokale",
+        "holdMs": 2000,
+        "sounds": [
+          { "id": "b2_a", "display": "aaa", "phoneme": "aː", "signVideoUrl": "/signs/sprechen.mp4" },
+          { "id": "b2_e", "display": "eee", "phoneme": "eː", "signVideoUrl": "/signs/sprechen.mp4" },
+          { "id": "b2_i", "display": "iii", "phoneme": "iː", "signVideoUrl": "/signs/sprechen.mp4" },
+          { "id": "b2_o", "display": "ooo", "phoneme": "oː", "signVideoUrl": "/signs/mund.mp4" },
+          { "id": "b2_u", "display": "uuu", "phoneme": "uː", "signVideoUrl": "/signs/mund.mp4" },
+          { "id": "b2_ae", "display": "äää", "phoneme": "ɛː", "signVideoUrl": "/signs/mund.mp4" },
+          { "id": "b2_oe", "display": "ööö", "phoneme": "øː", "signVideoUrl": "/signs/mund.mp4" },
+          { "id": "b2_ue", "display": "üüü", "phoneme": "yː", "signVideoUrl": "/signs/mund.mp4" }
+        ]
+      },
+      {
+        "id": "b3",
+        "label": "Stufe 3: Haltbare Laute",
+        "holdMs": 2000,
+        "sounds": [
+          { "id": "b3_m", "display": "mmm", "phoneme": "m", "signVideoUrl": "/signs/stimme.mp4" },
+          { "id": "b3_f", "display": "fff", "phoneme": "f", "signVideoUrl": "/signs/mund.mp4" },
+          { "id": "b3_s", "display": "sss", "phoneme": "s", "signVideoUrl": "/signs/mund.mp4" },
+          { "id": "b3_sch", "display": "sch", "phoneme": "ʃ", "signVideoUrl": "/signs/mund.mp4" },
+          { "id": "b3_a", "display": "aaa", "phoneme": "aː", "signVideoUrl": "/signs/sprechen.mp4" },
+          { "id": "b3_o", "display": "ooo", "phoneme": "oː", "signVideoUrl": "/signs/mund.mp4" }
+        ]
+      }
+    ]
+  },
+  "ballon": {
+    "minRangeSemitones": 4,
+    "bandWidthRatio": [0.34, 0.24, 0.20],
+    "stages": [
+      {
+        "id": "f1_hold",
+        "label": "Stufe 1a: Höhe halten",
+        "prompt": "mmm",
+        "sub": "Halte den Ballon ruhig in der hellen Bahn.",
+        "curve": "flat",
+        "durationSec": 6,
+        "graded": true,
+        "signVideoUrl": "/signs/fliegen.mp4"
+      },
+      {
+        "id": "f1_wave",
+        "label": "Stufe 1b: Steigen und sinken",
+        "prompt": "aaa",
+        "sub": "Folge der Bahn: erst höher, dann tiefer.",
+        "curve": "hill",
+        "durationSec": 7,
+        "graded": true,
+        "signVideoUrl": "/signs/stimme.mp4"
+      },
+      {
+        "id": "f2_fall",
+        "label": "Stufe 2a: Aussage (sinkt)",
+        "prompt": "Du kommst morgen.",
+        "sub": "Am Ende geht die Stimme ruhig nach unten.",
+        "curve": "fall",
+        "durationSec": 4.5,
+        "graded": true,
+        "signVideoUrl": "/signs/satz.mp4"
+      },
+      {
+        "id": "f2_rise",
+        "label": "Stufe 2b: Frage (steigt)",
+        "prompt": "Du kommst morgen?",
+        "sub": "Am Ende geht die Stimme nach oben.",
+        "curve": "rise",
+        "durationSec": 4.5,
+        "graded": true,
+        "signVideoUrl": "/signs/fragen.mp4"
+      },
+      {
+        "id": "f3_stress",
+        "label": "Stufe 3: Betonung (frei üben)",
+        "prompt": "Ich fahre morgen nach Berlin.",
+        "sub": "Betone ein Wort höher. Freie Übung ohne Punktabzug.",
+        "curve": "peak_mid",
+        "durationSec": 5.5,
+        "graded": false,
+        "signVideoUrl": "/signs/satz.mp4"
+      }
+    ]
+  },
+  "huepfpfad": {
+    "wordsPerRound": 10,
+    "sets": [
+      {
+        "id": "set1",
+        "label": "Satz 1: Leichte Wörter",
+        "words": [
+          { "id": "w_ball", "text": "Ball", "phonemes": ["b", "a", "l"], "hint": "Schließe die Lippen kurz für das B am Anfang.", "icon": "ball", "signVideoUrl": "/signs/spielen.mp4" },
+          { "id": "w_nuss", "text": "Nuss", "phonemes": ["n", "ʊ", "s"], "hint": "Lass am Ende ein klares S hören.", "icon": "nut" },
+          { "id": "w_hase", "text": "Hase", "phonemes": ["h", "aː", "z", "ə"], "hint": "Hauche weich beim H und halte das A lang.", "icon": "hare", "signVideoUrl": "/signs/tiere.mp4" },
+          { "id": "w_sonne", "text": "Sonne", "phonemes": ["z", "ɔ", "n", "ə"], "hint": "Beginne weich mit einem summenden S.", "icon": "sun" },
+          { "id": "w_haus", "text": "Haus", "phonemes": ["h", "aʊ", "s"], "hint": "Öffne den Mund weit vom A zum U.", "icon": "house", "signVideoUrl": "/signs/haus.mp4" },
+          { "id": "w_baum", "text": "Baum", "phonemes": ["b", "aʊ", "m"], "hint": "Schließe am Ende die Lippen für das M.", "icon": "tree" },
+          { "id": "w_auto", "text": "Auto", "phonemes": ["aʊ", "t", "oː"], "hint": "Runde am Ende die Lippen für das O.", "icon": "car" },
+          { "id": "w_bett", "text": "Bett", "phonemes": ["b", "ɛ", "t"], "hint": "Sprich das T am Ende kurz und klar.", "icon": "bed" },
+          { "id": "w_kuh", "text": "Kuh", "phonemes": ["k", "uː"], "hint": "Schiebe die Lippen für das lange U rund nach vorn.", "icon": "cow", "signVideoUrl": "/signs/tiere.mp4" },
+          { "id": "w_mond", "text": "Mond", "phonemes": ["m", "oː", "n", "t"], "hint": "Halte das O ruhig und rund.", "icon": "moon" }
+        ]
+      },
+      {
+        "id": "set2",
+        "label": "Satz 2: Mittlere Wörter",
+        "words": [
+          { "id": "w_katze", "text": "Katze", "phonemes": ["k", "a", "t", "s", "ə"], "hint": "Sprich das tz in der Mitte scharf nach vorn.", "icon": "cat", "signVideoUrl": "/signs/tiere.mp4" },
+          { "id": "w_fisch", "text": "Fisch", "phonemes": ["f", "ɪ", "ʃ"], "hint": "Runde die Lippen am Ende für das Sch.", "icon": "fish" },
+          { "id": "w_lampe", "text": "Lampe", "phonemes": ["l", "a", "m", "p", "ə"], "hint": "Schließe die Lippen deutlich beim mp.", "icon": "lamp" },
+          { "id": "w_schiff", "text": "Schiff", "phonemes": ["ʃ", "ɪ", "f"], "hint": "Beginne mit runden Lippen beim Sch.", "icon": "ship" },
+          { "id": "w_gabel", "text": "Gabel", "phonemes": ["ɡ", "aː", "b", "ə", "l"], "hint": "Halte das A in der ersten Silbe lang.", "icon": "fork" },
+          { "id": "w_blume", "text": "Blume", "phonemes": ["b", "l", "uː", "m", "ə"], "hint": "Runde die Lippen deutlich beim langen U.", "icon": "flower" },
+          { "id": "w_vogel", "text": "Vogel", "phonemes": ["f", "oː", "ɡ", "ə", "l"], "hint": "Lege die Unterlippe leicht an die oberen Zähne für das V.", "icon": "bird" },
+          { "id": "w_teller", "text": "Teller", "phonemes": ["t", "ɛ", "l", "ɐ"], "hint": "Tippe mit der Zungenspitze hinter die oberen Zähne beim T.", "icon": "plate" },
+          { "id": "w_kanne", "text": "Kanne", "phonemes": ["k", "a", "n", "ə"], "hint": "Das K entsteht kurz hinten am Gaumen.", "icon": "jug", "signVideoUrl": "/signs/tasse.mp4" },
+          { "id": "w_loewe", "text": "Löwe", "phonemes": ["l", "øː", "v", "ə"], "hint": "Runde die Lippen für das lange Ö.", "icon": "lion", "signVideoUrl": "/signs/tiere.mp4" }
+        ]
+      },
+      {
+        "id": "set3",
+        "label": "Satz 3: Anspruchsvolle Wörter",
+        "words": [
+          { "id": "w_schmetterling", "text": "Schmetterling", "phonemes": ["ʃ", "m", "ɛ", "t", "ɐ", "l", "ɪ", "ŋ"], "hint": "Sprich die drei Teile ruhig nacheinander: Schmet-ter-ling.", "icon": "butterfly" },
+          { "id": "w_strumpf", "text": "Strumpf", "phonemes": ["ʃ", "t", "ʁ", "ʊ", "m", "p", "f"], "hint": "Beginne mit einem deutlichen Scht am Anfang.", "icon": "sock" },
+          { "id": "w_spritze", "text": "Spritze", "phonemes": ["ʃ", "p", "ʁ", "ɪ", "t", "s", "ə"], "hint": "Schließe nach dem Sch kurz die Lippen für das P.", "icon": "drop" },
+          { "id": "w_zwerg", "text": "Zwerg", "phonemes": ["t", "s", "v", "ɛ", "ɐ", "k"], "hint": "Verbinde Z und W weich am Wortanfang.", "icon": "hat" },
+          { "id": "w_pflaster", "text": "Pflaster", "phonemes": ["p", "f", "l", "a", "s", "t", "ɐ"], "hint": "Lass beim Pf die Luft hörbar durch die Lippen.", "icon": "cross" },
+          { "id": "w_schornstein", "text": "Schornstein", "phonemes": ["ʃ", "ɔ", "ɐ", "n", "ʃ", "t", "aɪ", "n"], "hint": "Beide Teile beginnen mit runden Lippen beim Sch.", "icon": "chimney", "signVideoUrl": "/signs/haus.mp4" },
+          { "id": "w_eichhoernchen", "text": "Eichhörnchen", "phonemes": ["aɪ", "ç", "h", "œ", "ɐ", "n", "ç", "ə", "n"], "hint": "Halte die Zunge beim weichen ch vorn im Mund.", "icon": "acorn" },
+          { "id": "w_gespenst", "text": "Gespenst", "phonemes": ["ɡ", "ə", "ʃ", "p", "ɛ", "n", "s", "t"], "hint": "Sprich das st am Ende deutlich zu Ende.", "icon": "star" },
+          { "id": "w_krokodil", "text": "Krokodil", "phonemes": ["k", "ʁ", "oː", "k", "oː", "d", "iː", "l"], "hint": "Gliedere ruhig in drei Silben: Kro-ko-dil.", "icon": "croc" },
+          { "id": "w_schluessel", "text": "Schlüssel", "phonemes": ["ʃ", "l", "ʏ", "s", "ə", "l"], "hint": "Runde die Lippen beim Ü nach dem Schl.", "icon": "key" }
+        ]
+      }
+    ]
+  },
+  "satzpuzzle": {
+    "pieces": 12,
+    "sentences": [
+      {
+        "id": "s1",
+        "text": "Die müde Frau öffnet die grüne Tür.",
+        "image": "/img/puzzle_1.jpg",
+        "signVideoUrl": "/signs/tuer.mp4",
+        "focusHints": {
+          "müde": "Runde beim langen Ü die Lippen nach vorn.",
+          "öffnet": "Runde beim Ö die Lippen und sprich das f klar.",
+          "grüne": "Ziehe nach dem gr die Lippen rund für das Ü.",
+          "Tür": "Halte beim Ü die Lippen rund wie beim Pfeifen."
+        }
+      },
+      {
+        "id": "s2",
+        "text": "Das Pferd springt über den Zaun.",
+        "image": "/img/puzzle_2.jpg",
+        "signVideoUrl": "/signs/tiere.mp4",
+        "focusHints": {
+          "Pferd": "Schließe kurz die Lippen fürs P und geh direkt ins F.",
+          "springt": "Beginne deutlich mit Schp am Wortanfang.",
+          "über": "Runde die Lippen ruhig für das lange Ü.",
+          "Zaun": "Öffne den Mund beim au weit und runde ihn dann."
+        }
+      },
+      {
+        "id": "s3",
+        "text": "Der Fisch schwimmt zwischen den Steinen.",
+        "image": "/img/puzzle_3.jpg",
+        "signVideoUrl": "/signs/wasser.mp4",
+        "focusHints": {
+          "Fisch": "Runde am Wortende die Lippen für das Sch.",
+          "schwimmt": "Halte die Lippen beim Schw vorn und schließe beim mm.",
+          "zwischen": "Sprich erst ein kurzes Z und danach das Sch.",
+          "Steinen": "Beginne mit einem klaren Scht."
+        }
+      },
+      {
+        "id": "s4",
+        "text": "Die Tasse steht neben der Kasse.",
+        "image": "/img/shop_idle.jpg",
+        "signVideoUrl": "/signs/tasse.mp4",
+        "focusHints": {
+          "Tasse": "Lass die Lippen beim s in Tasse flach.",
+          "Kasse": "Bilde das K kurz hinten im Mund."
+        }
+      },
+      {
+        "id": "s5",
+        "text": "Peter packt das blaue Paket.",
+        "image": "/img/shop_bag.jpg",
+        "focusHints": { "packt": "Lass das P vorn an den Lippen klar aufspringen." }
+      },
+      {
+        "id": "s6",
+        "text": "Fünf Schüler üben für die Prüfung.",
+        "image": "/img/village4_lit.jpg",
+        "focusHints": { "Schüler": "Halte die Lippen beim Sch und Ü rund." }
+      },
+      {
+        "id": "s7",
+        "text": "Vier Frauen waschen weiße Wäsche.",
+        "image": "/img/mill_back.jpg",
+        "focusHints": { "Wäsche": "Wechsle vom breiten ä zu runden Lippen beim sch." }
+      },
+      {
+        "id": "s8",
+        "text": "Der Junge singt ein schönes Lied.",
+        "image": "/img/flight_back.jpg",
+        "focusHints": { "schönes": "Runde die Lippen beim langen Ö." }
+      },
+      {
+        "id": "s9",
+        "text": "Die Garage steht neben der Schule.",
+        "image": "/img/village_dusk.jpg",
+        "focusHints": { "Garage": "Sprich das weiche sch in der zweiten Hälfte ruhig." }
+      },
+      {
+        "id": "s10",
+        "text": "Ich möchte noch frische Brötchen und ein Buch kaufen.",
+        "image": "/img/shop_happy.jpg",
+        "focusHints": { "Brötchen": "Runde beim Ö die Lippen und sprich das ch weich vorn." }
+      }
+    ]
+  }
+}
