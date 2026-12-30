@@ -12,14 +12,45 @@ const CALIB_KEY = 'phonia.calib.v1';
 
 let BASE_CFG = null;
 let ENDPOINTS_CFG = null;
+let REMOTE_TEAM_STATE = null;
+
+async function fetchRemoteTeamState(baseUrl) {
+  if (REMOTE_TEAM_STATE !== null) return REMOTE_TEAM_STATE;
+  const isStatic = !location.hostname || location.hostname.endsWith('.github.io') || location.protocol === 'file:';
+  const base = (baseUrl || (!isStatic ? location.origin : '') || '').trim().replace(/\/+$/, '');
+  if (!base) {
+    REMOTE_TEAM_STATE = {};
+    return REMOTE_TEAM_STATE;
+  }
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), 2200);
+  try {
+    const r = await fetch(`${base}/api/team/state`, { signal: ctrl.signal });
+    clearTimeout(t);
+    REMOTE_TEAM_STATE = r.ok ? await r.json() : {};
+  } catch {
+    clearTimeout(t);
+    REMOTE_TEAM_STATE = {};
+  }
+  return REMOTE_TEAM_STATE;
+}
+
+export function invalidateSharedCache() {
+  ENDPOINTS_CFG = null;
+  REMOTE_TEAM_STATE = null;
+}
 
 export async function loadEndpoints() {
   if (!ENDPOINTS_CFG) {
+    let raw = { backendBaseUrl: '', autoSameOriginBackend: true, modules: {} };
     try {
-      ENDPOINTS_CFG = await (await fetch('config/endpoints.json')).json();
-    } catch {
-      ENDPOINTS_CFG = { backendBaseUrl: '', useMockWhenEmpty: true, modules: {} };
+      raw = await (await fetch('config/endpoints.json')).json();
+    } catch {}
+    const remote = await fetchRemoteTeamState(raw.backendBaseUrl);
+    if (remote && remote.endpointsPatch) {
+      deepMerge(raw, remote.endpointsPatch);
     }
+    ENDPOINTS_CFG = raw;
   }
   return ENDPOINTS_CFG;
 }
@@ -28,9 +59,15 @@ export async function loadPhoniaConfig() {
   if (!BASE_CFG) {
     BASE_CFG = await (await fetch('js/phonia_config.json')).json();
   }
+  const ep = await loadEndpoints();
+  const remote = await fetchRemoteTeamState(ep.backendBaseUrl);
+  const merged = structuredClone(BASE_CFG);
+  if (remote && remote.configPatch) {
+    deepMerge(merged, remote.configPatch);
+  }
   let ov = {};
   try { ov = JSON.parse(localStorage.getItem(OVERRIDE_KEY) || '{}'); } catch {}
-  return deepMerge(structuredClone(BASE_CFG), ov);
+  return deepMerge(merged, ov);
 }
 
 export function saveConfigOverride(patch) {
@@ -399,8 +436,11 @@ export async function mountExerciseShell({ exerciseId, title, usesBackend = fals
       <button type="button" class="ph-pill ${isHc ? 'gold' : ''}" id="ph-btn-hc" aria-pressed="${isHc}">
         <span>${isHc ? 'Hintergrund an' : 'Hintergrund aus'}</span>
       </button>
-      <button type="button" class="ph-pill" id="ph-btn-team" title="Konfiguration, Mock-Stufen und Team-Rückmeldung">
-        <span>Team${preset !== 'auto' ? ' · ' + preset : ''}</span>
+      <a class="ph-pill" href="team.html" style="text-decoration:none" title="Team-Login, Modelle verbinden und Änderungsprotokoll">
+        <span>Team-Login</span>
+      </a>
+      <button type="button" class="ph-pill" id="ph-btn-team" title="Schnelltest & Mock-Stufen">
+        <span>Schnelltest${preset !== 'auto' ? ' · ' + preset : ''}</span>
       </button>
     `;
     const sb = hud.querySelector('#ph-btn-sign');

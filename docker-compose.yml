@@ -6,9 +6,12 @@ services:
     restart: unless-stopped
     environment:
       - PORT=7860
+      - PHONIA_DATA_DIR=/app/data
       - PHONIA_ANALYSES_URL=${PHONIA_ANALYSES_URL:-}
       - PHONIA_PROSODY_URL=${PHONIA_PROSODY_URL:-}
       - PHONIA_FOTOMODUL_URL=${PHONIA_FOTOMODUL_URL:-}
+    volumes:
+      - phonia_data:/app/data
     expose:
       - "7860"
 
@@ -37,5 +40,6 @@ services:
     command: --interval 120 --cleanup phonia
 
 volumes:
+  phonia_data:
   caddy_data:
   caddy_config:

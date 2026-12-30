@@ -2,7 +2,8 @@ FROM python:3.11-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    PORT=7860
+    PORT=7860 \
+    PHONIA_DATA_DIR=/app/data
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ffmpeg \
@@ -18,7 +19,9 @@ RUN pip install --no-cache-dir --upgrade pip && \
 
 COPY --chown=appuser:appuser backend /app/backend
 COPY --chown=appuser:appuser web /app/web
+RUN mkdir -p /app/data/uploads && chown -R appuser:appuser /app/data
 
+VOLUME ["/app/data"]
 USER appuser
 EXPOSE 7860
 

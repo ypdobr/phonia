@@ -23,6 +23,7 @@ from fastapi.staticfiles import StaticFiles
 from backend.integrations.mouth_fotomodul.router import router as fotomodul_router
 from backend.integrations.phoneme_analyses.router import phoneme_status, router as phoneme_router
 from backend.integrations.prosody_ballon.router import prosody_status, router as prosody_router
+from backend.team_hub import router as team_router
 
 for ext, mime in (
     (".js", "text/javascript"),
@@ -49,6 +50,7 @@ app.add_middleware(
 app.include_router(phoneme_router)
 app.include_router(prosody_router)
 app.include_router(fotomodul_router)
+app.include_router(team_router)
 
 
 @app.get("/api/tls-check")
