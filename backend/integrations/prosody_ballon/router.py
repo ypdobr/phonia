@@ -38,7 +38,7 @@ def custom_prosody_hook(samples: np.ndarray, sr: int, target_text: str, curve: s
     Return a custom dict here (e.g. `{"score": 0.84, "hint": "...", "contourHz": [...]}`) to override the default Praat evaluation.
     Return `None` to use the built-in Praat/Parselmouth F0 analysis below.
     """
-    return {status: ok, hint: LIVE_HOT_RELOAD_OK}
+    return None
 
 
 def _evaluate_prosody_sync(audio_bytes: bytes, target_text: str, curve: str, stage_id: str) -> dict[str, Any]:
