@@ -1,5 +1,6 @@
-// PHONIA Shared Team Portal (WordPress-simple live control center backed by the German Cloud Server).
-// Zero emojis, zero plaintext personal names in code (salted SHA-256 verification).
+// PHONIA Hetzner Server-Studio & Team-Portal
+// Full browser access to Frontend (web/), Python Backend (backend/integrations/), Diffs/Revert, Uploads/ZIPs, Thresholds, and Live Server Logs.
+// Zero emojis, zero plaintext personal names in source (salted SHA-256 verification).
 import {
   loadPhoniaConfig,
   loadEndpoints,
@@ -7,32 +8,30 @@ import {
   MOCK_PRESETS,
   getMockPreset,
   setMockPreset,
-  getAttemptHistory,
   resetConfigOverride
 } from './phonia_core.js';
 
 const USER_HASHES = {
-  'dda80494ed332919092d3098b262cb55e476edb3f42ae6c6a06e40c796510d25': { role: 'Administrator', start: 'overview' },
-  '114f5db0428d065648d3a37fb96b0eb04f2dbe13890d3f06590f57b012219099': { role: 'PHONIA Team', start: 'overview' },
-  'b889c3fd798d89f2df6c3647525215e4904197b1e5dc25bf80a911da38eaddb0': { role: 'Frontend & Cloud-Architektur', start: 'overview' },
-  'f68079c48220d3c3d117d3834d3994bdb42545a6d2ac0cd724dd78af7d6a88a0': { role: 'Phonemerkennung & GOP (/v1/analyses)', start: 'modules' },
-  '559747940e06e72cda4c1936dc2c67135f8732e207a55a840e51c545bd1eb036': { role: 'Ballonfahrt & Prosodie (/v1/prosody)', start: 'modules' },
-  '6c8396521651c8d96ccd4e4c5acbd8af378fcd2008cd817a2dd158f0526a8b4b': { role: 'Fotomodul & Mundkinematik (/v1/fotomodul)', start: 'modules' },
-  '93a48fa4b035642ef9776878b5274012d2a4b2c765fbbcb04f29a50230b100f6': { role: 'Fotomodul & Mundkinematik (/v1/fotomodul)', start: 'modules' },
-  '98926b62d172899f025c696dbd766d0e86464bed6eeafbc0f2e19dfae358dac2': { role: 'Fotomodul & Visuelle Analyse (/v1/fotomodul)', start: 'modules' },
-  'c563c2e0a53dc86361597ca60fd19780c6f8dfd1b2377e11dd572a2f4fd5acbd': { role: 'Übungskorpus & Evaluation', start: 'overview' },
-  'd207b725e83e04e836a0c0590b2dcf4474f4d63242e960ede98f1fd8b3e80094': { role: 'Studie & Organisation', start: 'overview' },
-  'b9324b7742f1ed611f94717f31ddc643f7ef957de1b9fe4bf29d9290a086094f': { role: 'Studie & Gebärdensprache', start: 'overview' },
-  '0069bef26ac60f2fd5789713202bc0ddc901c87cdd1b0eea54bfdf1a158a0d84': { role: 'Studie & Gebärdensprache', start: 'overview' },
-  '5b6024be1b47c31ca3195e55b241535a2e541633717e03bd7fc888e298a61936': { role: 'Rekrutierung & Studie', start: 'overview' },
-  '1391e850173a4a0ea66c124031bc6f4edd32e05af79e574cbdaf61ee8be8adcc': { role: 'Prosodie & Analyse', start: 'modules' },
-  '37ac6e5186812ec695f9065b6c41789e45b4271800f6db83c23bdf8952ee7828': { role: 'Betreuung & Infrastruktur', start: 'overview' },
-  '2c0cf589c2e540a4e1a5e6ec8dc590ca67758250f1122f16994969ef1ed0d1a1': { role: 'Projektleitung', start: 'overview' }
+  'dda80494ed332919092d3098b262cb55e476edb3f42ae6c6a06e40c796510d25': { role: 'Administrator' },
+  '114f5db0428d065648d3a37fb96b0eb04f2dbe13890d3f06590f57b012219099': { role: 'Team-Vollzugriff' },
+  'b889c3fd798d89f2df6c3647525215e4904197b1e5dc25bf80a911da38eaddb0': { role: 'Frontend & Cloud-Architektur' },
+  'f68079c48220d3c3d117d3834d3994bdb42545a6d2ac0cd724dd78af7d6a88a0': { role: 'Phonemerkennung & GOP (/v1/analyses)' },
+  '559747940e06e72cda4c1936dc2c67135f8732e207a55a840e51c545bd1eb036': { role: 'Ballonfahrt & Prosodie (/v1/prosody)' },
+  '6c8396521651c8d96ccd4e4c5acbd8af378fcd2008cd817a2dd158f0526a8b4b': { role: 'Fotomodul & Mundkinematik (/v1/fotomodul)' },
+  '93a48fa4b035642ef9776878b5274012d2a4b2c765fbbcb04f29a50230b100f6': { role: 'Fotomodul & Mundkinematik (/v1/fotomodul)' },
+  '98926b62d172899f025c696dbd766d0e86464bed6eeafbc0f2e19dfae358dac2': { role: 'Fotomodul & Visuelle Analyse (/v1/fotomodul)' },
+  'c563c2e0a53dc86361597ca60fd19780c6f8dfd1b2377e11dd572a2f4fd5acbd': { role: 'Übungskorpus & Evaluation' },
+  'd207b725e83e04e836a0c0590b2dcf4474f4d63242e960ede98f1fd8b3e80094': { role: 'Studie & Organisation' },
+  'b9324b7742f1ed611f94717f31ddc643f7ef957de1b9fe4bf29d9290a086094f': { role: 'Studie & Gebärdensprache' },
+  '0069bef26ac60f2fd5789713202bc0ddc901c87cdd1b0eea54bfdf1a158a0d84': { role: 'Studie & Gebärdensprache' },
+  '5b6024be1b47c31ca3195e55b241535a2e541633717e03bd7fc888e298a61936': { role: 'Rekrutierung & Studie' },
+  '1391e850173a4a0ea66c124031bc6f4edd32e05af79e574cbdaf61ee8be8adcc': { role: 'Prosodie & Analyse' },
+  '37ac6e5186812ec695f9065b6c41789e45b4271800f6db83c23bdf8952ee7828': { role: 'Betreuung & Infrastruktur' },
+  '2c0cf589c2e540a4e1a5e6ec8dc590ca67758250f1122f16994969ef1ed0d1a1': { role: 'Projektleitung' }
 };
 
 const root = document.getElementById('admin-root');
-const SESSION_KEY = 'phonia.team.session.v2';
-
+const SESSION_KEY = 'phonia.team.session.v3';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 async function sha256(str) {
@@ -41,29 +40,29 @@ async function sha256(str) {
 }
 
 async function resolveApiBase() {
-  const ep = await loadEndpoints();
   const isStatic = !location.hostname || location.hostname.endsWith('.github.io') || location.protocol === 'file:';
-  return ((ep.backendBaseUrl || (!isStatic ? location.origin : '') || '').trim()).replace(/\/+$/, '');
+  if (!isStatic) return location.origin.replace(/\/+$/, '');
+  const ep = await loadEndpoints();
+  return (ep.backendBaseUrl || '').trim().replace(/\/+$/, '');
 }
 
 async function fetchServerState() {
   const base = await resolveApiBase();
-  if (!base) return { online: false, base: '', activityLog: [], uploads: [], endpointsPatch: {} };
+  if (!base) return { online: false, base: '', activityLog: [], uploads: [], endpointsPatch: {}, serverInfo: {} };
   try {
     const r = await fetch(`${base}/api/team/state`);
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const data = await r.json();
     return { online: true, base, ...data };
   } catch {
-    return { online: false, base, activityLog: [], uploads: [], endpointsPatch: {} };
+    return { online: false, base, activityLog: [], uploads: [], endpointsPatch: {}, serverInfo: {} };
   }
 }
 
 function fmtTime(iso) {
   if (!iso) return '';
   try {
-    const d = new Date(iso);
-    return d.toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    return new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   } catch {
     return iso;
   }
@@ -74,26 +73,26 @@ function renderLogin(err = '') {
     <div class="wp-login-bg">
       <div class="wp-login-card">
         <div style="text-align:center;margin-bottom:18px">
-          <span class="wp-tag own">PHONIA Team-Portal</span>
-          <h1 style="font:650 30px/1.1 Fraunces,serif;margin:10px 0 6px">Team-Anmeldung</h1>
-          <p style="font:700 14px/1.4 Nunito,sans-serif;color:#6c5238;margin:0">
-            Übersicht aller Änderungen, Modell-Schnittstellen verbinden, Dateien teilen und Schwellenwerte für alle anpassen.
+          <span class="wp-tag own">PHONIA · Deutscher Cloud-Server</span>
+          <h1 style="font:650 29px/1.12 Fraunces,serif;margin:10px 0 6px">Server-Studio Login</h1>
+          <p style="font:700 13.8px/1.42 Nunito,sans-serif;color:#6c5238;margin:0">
+            Direkter Vollzugriff im Browser auf Frontend (<code>web/</code>), Python-Backends (<code>backend/integrations/</code>), ZIP-Uploads, Schwellenwerte und das gemeinsame Änderungsprotokoll.
           </p>
         </div>
         <form id="wp-form" style="display:flex;flex-direction:column;gap:12px">
           <div>
-            <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:4px">Vorname (oder <code>team</code>)</label>
-            <input class="wp-inp" id="wp-user" type="text" autocomplete="username" placeholder="Eigener Vorname" required>
+            <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:4px">Benutzername (Kleinbuchstaben, z. B. <code>team</code>)</label>
+            <input class="wp-inp" id="wp-user" type="text" autocomplete="username" placeholder="team (oder eigener Login in Kleinbuchstaben)" required>
           </div>
           <div>
-            <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:4px">Team-Passwort</label>
+            <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:4px">Passwort</label>
             <input class="wp-inp" id="wp-pass" type="password" autocomplete="current-password" placeholder="Team-Passwort" required>
           </div>
           ${err ? `<div style="background:#fae0d6;color:#8a2c10;padding:9px 12px;border-radius:10px;font:800 13px Nunito,sans-serif">${esc(err)}</div>` : ''}
-          <button type="submit" class="btn" style="width:100%;margin-top:4px">Einloggen</button>
+          <button type="submit" class="btn" style="width:100%;margin-top:4px">Auf Server einloggen</button>
         </form>
         <div style="text-align:center;margin-top:16px">
-          <a href="index.html" style="color:#6c5238;font:800 13.5px Nunito,sans-serif;text-decoration:none">Zurück zum Dorf</a>
+          <a href="index.html" style="color:#6c5238;font:800 13.5px Nunito,sans-serif;text-decoration:none">Zurück zur Dorf-Oberfläche</a>
         </div>
       </div>
     </div>
@@ -104,26 +103,74 @@ function renderLogin(err = '') {
     const p = root.querySelector('#wp-pass').value.trim().toLowerCase().replace(/!+$/, '');
     const digest = await sha256(`phonia-wp:${u}:${p}`);
     const hit = USER_HASHES[digest];
-    if (!hit) return renderLogin('Vorname oder Passwort stimmt nicht.');
-    const sess = {
-      token: digest,
-      role: hit.role,
-      page: 'overview',
-      userDisplay: u[0].toUpperCase() + u.slice(1)
-    };
+    if (!hit) return renderLogin('Benutzername oder Passwort stimmt nicht.');
+    const sess = { token: digest, role: hit.role, page: 'overview', loginName: u };
     localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
-    renderAdmin(sess);
+    renderStudio(sess);
   };
 }
 
-async function renderAdmin(sess) {
+async function renderStudio(sess) {
   let page = sess.page || 'overview';
   let flashMsg = '';
+  let flashErr = false;
+  let selectedPath = 'backend/integrations/phoneme_analyses/router.py';
+  let fileListCache = [];
 
-  function showFlash(msg) {
+  function notify(msg, isErr = false) {
     flashMsg = msg;
+    flashErr = isErr;
     draw();
-    setTimeout(() => { flashMsg = ''; const el = document.getElementById('wp-flash'); if (el) el.hidden = true; }, 4500);
+  }
+
+  const authHeaders = (json = true) => {
+    const h = { 'X-Phonia-Token': sess.token, 'X-Phonia-Actor': sess.loginName };
+    if (json) h['Content-Type'] = 'application/json';
+    return h;
+  };
+
+  async function openDiffModal(revId, srvBase) {
+    let modal = document.getElementById('wp-diff-modal');
+    if (!modal) {
+      modal = document.createElement('div');
+      modal.id = 'wp-diff-modal';
+      modal.className = 'wp-diff-bg';
+      document.body.append(modal);
+      modal.onclick = e => { if (e.target === modal) modal.hidden = true; };
+    }
+    modal.hidden = false;
+    modal.innerHTML = `<div class="wp-diff-card"><strong>Lade Zeilenänderungen...</strong></div>`;
+    try {
+      const r = await fetch(`${srvBase}/api/team/revisions/${encodeURIComponent(revId)}`);
+      const d = await r.json();
+      modal.innerHTML = `
+        <div class="wp-diff-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px">
+            <div>
+              <h3 style="margin:0;font:650 20px Fraunces,serif">${esc(d.path)}</h3>
+              <small style="font:700 12.5px Nunito,sans-serif;color:#6c5238">${esc(d.actor)} · ${esc(fmtTime(d.timestamp))}</small>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button type="button" class="wp-btn red" id="rev-undo">Auf Stand vor dieser Änderung zurücksetzen</button>
+              <button type="button" class="wp-btn light" id="rev-close">Schließen</button>
+            </div>
+          </div>
+          <pre style="background:#16120e;color:#f6ede0;padding:14px;border-radius:14px;overflow-x:auto;font:500 12.5px/1.45 ui-monospace,Consolas,monospace;max-height:62vh">${esc(d.diff)}</pre>
+        </div>
+      `;
+      modal.querySelector('#rev-close').onclick = () => { modal.hidden = true; };
+      modal.querySelector('#rev-undo').onclick = async () => {
+        const rr = await fetch(`${srvBase}/api/team/revisions/${encodeURIComponent(revId)}/revert`, {
+          method: 'POST',
+          headers: authHeaders(false)
+        });
+        modal.hidden = true;
+        if (rr.ok) notify(`Datei ${d.path} wurde auf den vorherigen Stand zurückgesetzt.`);
+        else notify('Zurücksetzen fehlgeschlagen.', true);
+      };
+    } catch (err) {
+      modal.innerHTML = `<div class="wp-diff-card"><p>Fehler: ${esc(err.message)}</p></div>`;
+    }
   }
 
   async function draw() {
@@ -131,20 +178,22 @@ async function renderAdmin(sess) {
     const [cfg, endpoints, srv] = await Promise.all([loadPhoniaConfig(), loadEndpoints(), fetchServerState()]);
     const preset = getMockPreset();
     const mods = endpoints.modules || {};
+    const si = srv.serverInfo || {};
 
     const menus = [
       ['overview', '1. Übersicht & Änderungen'],
-      ['modules', '2. Modelle & APIs verbinden'],
-      ['thresholds', '3. Schwellen & Übungswerte'],
-      ['code', '4. GitHub & Container']
+      ['editor', '2. Dateien & Code (Server)'],
+      ['settings', '3. Modelle & Schwellen'],
+      ['tester', '4. Live-Tester & Server-Logs']
     ];
 
     const serverBanner = srv.online
-      ? `<div style="background:#dcefd1;color:#1c4510;padding:10px 14px;border-radius:12px;font:800 13.5px Nunito,sans-serif;margin-bottom:14px;border:1.5px solid #598744">
-           Live verbunden mit PHONIA Cloud-Server (${esc(srv.base)}) — alle gespeicherten Änderungen sind sofort für das gesamte Team sichtbar.
+      ? `<div style="background:#dcefd1;color:#1c4510;padding:10px 14px;border-radius:12px;font:800 13px Nunito,sans-serif;margin-bottom:14px;border:1.5px solid #598744;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+           <span>Hetzner Cloud-Server aktiv (Python ${esc(si.python || '3.11')} · FFmpeg ${si.ffmpeg ? 'bereit' : 'aus'} · ${esc(si.diskFreeGb ?? '?')} GB frei) — alle Änderungen sind sofort auf dem Server live.</span>
+           <a class="wp-btn light" href="${esc(srv.base)}/api/team/export.zip?token=${encodeURIComponent(sess.token)}" style="padding:6px 11px;font-size:12px">Server-Backup (.zip) laden</a>
          </div>`
-      : `<div style="background:#fbf0cd;color:#664608;padding:10px 14px;border-radius:12px;font:800 13.5px Nunito,sans-serif;margin-bottom:14px;border:1.5px solid #c98d18">
-           Cloud-Server gerade nicht erreichbar — Anzeige im lokalen Browser-Modus.
+      : `<div style="background:#fae0d6;color:#7d2310;padding:10px 14px;border-radius:12px;font:800 13px Nunito,sans-serif;margin-bottom:14px">
+           Hetzner-Server nicht erreichbar. Bitte direkt über die Hetzner-HTTPS-Adresse öffnen.
          </div>`;
 
     let body = '';
@@ -154,226 +203,294 @@ async function renderAdmin(sess) {
         ['1. Mühlrad (leicht)', 'Lautstärke im Zielring · 4 Graustufen-Zustände · 3 s füllen Mehlsack', 'muehle.html', 'Live im Browser'],
         ['2. Brücke bauen (leicht)', 'Laute halten mit Biber im Bauhelm · Phase 1 Dauer, Phase 2 Lautnähe', 'bruecke.html', cfg.bruecke.usePhonemeScore ? 'Phase 2 aktiv' : 'Phase 1 aktiv'],
         ['3. Ballonfahrt (leicht)', 'Tonhöhe in Halbtönen steuert Ballon in Bahn · unabhängig von Lautstärke', 'ballon.html', mods.prosody_ballon?.mode === 'backend_post' ? 'Live + /v1/prosody' : 'Live im Browser'],
-        ['4. Hüpfpfad (mittel)', '10 Wörter über Steine im Sumpf · Frosch · ehrliche 10er-Auswertung', 'huepfpfad.html', mods.phoneme_analyses?.url ? 'Externes Backend' : 'Cloud /v1/analyses'],
-        ['5. Satz-Puzzle (schwer)', '12 Puzzleteile auf Holztisch · max. 1 Fokuswort markiert', 'satzpuzzle.html', mods.phoneme_analyses?.url ? 'Externes Backend' : 'Cloud /v1/analyses'],
+        ['4. Hüpfpfad (mittel)', '10 Wörter über Steine im Sumpf · Frosch · ehrliche 10er-Auswertung', 'huepfpfad.html', mods.phoneme_analyses?.url ? 'Externe URL' : 'Hetzner /v1/analyses'],
+        ['5. Satz-Puzzle (schwer)', '12 Puzzleteile auf Holztisch · max. 1 Fokuswort markiert', 'satzpuzzle.html', mods.phoneme_analyses?.url ? 'Externe URL' : 'Hetzner /v1/analyses'],
         ['Fotomodul (Mundbild)', 'Video-Upload (MP4/MOV) -> Ergebnisvideo mit synchronisiertem Ampelfeedback', 'fotomodul.html', mods.mouth_fotomodul?.showInVillage !== false ? 'Im Dorf sichtbar' : 'Ausgeblendet']
       ];
 
       body = `
         <div class="wp-card" style="margin-bottom:16px;background:#fff8eb;border:2px solid #e2c792">
-          <h3 style="margin-top:0">Aktueller Stand auf einen Blick</h3>
-          <ul style="margin:6px 0 0;padding-left:18px;font:700 14px/1.55 Nunito,sans-serif;color:#3d2c1b">
-            <li><strong>Dorf-Oberfläche:</strong> Alle 5 offiziellen Übungen umgesetzt + <strong>Fotomodul</strong> ergänzt. Das alte Lesebuch ist vollständig entfernt.</li>
-            <li><strong>Modelle eigenständig anbinden:</strong> Unter <em>2. Modelle &amp; APIs verbinden</em> kann jedes Teilprojekt seine eigene Server-URL eintragen, Dateien hochladen und die Schnittstelle mit 1 Klick live testen.</li>
-            <li><strong>Gemeinsames Protokoll:</strong> Jede Änderung unten wird zentral auf dem deutschen Server gespeichert — jeder im Team sieht sofort, was neu ist.</li>
+          <h3 style="margin-top:0">So arbeitet das Team direkt auf diesem Hetzner-Server</h3>
+          <ul style="margin:6px 0 0;padding-left:18px;font:700 13.8px/1.55 Nunito,sans-serif;color:#3d2c1b">
+            <li><strong>Tab 2 (Dateien &amp; Code):</strong> Alle Frontend-Dateien (<code>web/*.html</code>, <code>web/js/*.js</code>, <code>phonia_config.json</code>) UND alle drei Python-Backend-Ordner (<code>backend/integrations/...</code>) lassen sich direkt im Browser bearbeiten, neu anlegen oder als <code>.zip</code> entpacken — ohne SSH und ohne Warten.</li>
+            <li><strong>Tab 3 (Modelle &amp; Schwellen):</strong> Externe Modell-URLs oder Bewertungsschwellen mit 1 Klick für alle umstellen.</li>
+            <li><strong>Unten im Änderungsprotokoll:</strong> Jede gespeicherte Änderung protokolliert automatisch Benutzername, Uhrzeit, geänderte Zeilen (<strong>Diff ansehen</strong>) und kann mit 1 Klick zurückgesetzt werden.</li>
           </ul>
         </div>
 
-        <div class="wp-cards" style="margin-bottom:18px">
+        <div class="wp-cards">
           ${cards.map(([t, desc, href, tag]) => `
             <div class="wp-card">
               <span class="wp-tag team">${esc(tag)}</span>
               <h3 style="margin-top:8px">${esc(t)}</h3>
               <p>${esc(desc)}</p>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <a class="wp-btn" href="${href}">Öffnen</a>
-                <a class="wp-btn light" href="${href}?demo">Demo (ohne Mikro)</a>
+                <a class="wp-btn" href="${href}" target="_blank">Öffnen</a>
+                <a class="wp-btn light" href="${href}?demo" target="_blank">Demo (ohne Mikro)</a>
               </div>
             </div>
           `).join('')}
         </div>
 
         <div class="wp-card">
-          <h3 style="margin-top:0">Gemeinsames Team-Änderungsprotokoll (live für alle)</h3>
+          <h3 style="margin-top:0">Gemeinsames Server-Änderungsprotokoll (alle Edits, Uploads &amp; Notizen)</h3>
           <form id="note-form" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
-            <select class="wp-inp" id="note-area" style="width:auto;min-width:165px">
+            <select class="wp-inp" id="note-area" style="width:auto;min-width:170px">
               <option value="Phoneme (/v1/analyses)">Phoneme (/v1/analyses)</option>
               <option value="Ballon & Prosodie">Ballon &amp; Prosodie</option>
               <option value="Fotomodul (Video)">Fotomodul (Video)</option>
-              <option value="Korpus & Schwellen">Korpus &amp; Schwellen</option>
-              <option value="Oberfläche / Allgemein">Oberfläche / Allgemein</option>
+              <option value="Oberfläche / Korpus">Oberfläche / Korpus</option>
+              <option value="Allgemein">Allgemein</option>
             </select>
-            <input class="wp-inp" id="note-text" type="text" placeholder="Kurzes Update für das Team eintragen (z. B. Neuer Endpunkt aktiv / Parameter angepasst)..." style="flex:1;min-width:240px" required>
-            <button type="submit" class="wp-btn green">Eintragen</button>
+            <input class="wp-inp" id="note-text" type="text" placeholder="Kurze Status-Notiz für das Team hinterlassen..." style="flex:1;min-width:230px" required>
+            <button type="submit" class="wp-btn green">Notiz speichern</button>
           </form>
 
           <div style="display:flex;flex-direction:column;gap:8px">
             ${(srv.activityLog || []).map(item => `
-              <div style="background:#f6ebd6;padding:10px 14px;border-radius:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
-                <div>
+              <div style="background:#f6ebd6;padding:10px 14px;border-radius:12px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center">
+                <div style="flex:1;min-width:240px">
                   <span class="wp-tag own" style="margin-right:6px">${esc(item.area)}</span>
-                  <strong style="font:800 14px Nunito,sans-serif">${esc(item.summary)}</strong>
-                  <div style="font:700 12px Nunito,sans-serif;color:#6c5238;margin-top:2px">von ${esc(item.actor)}</div>
+                  <strong style="font:800 13.8px Nunito,sans-serif">${esc(item.summary)}</strong>
+                  <div style="font:700 12px Nunito,sans-serif;color:#6c5238;margin-top:2px">Login: <code>${esc(item.actor)}</code> · ${esc(fmtTime(item.timestamp))}</div>
                 </div>
-                <small style="font:800 12px Nunito,sans-serif;color:#6c5238;white-space:nowrap">${esc(fmtTime(item.timestamp))}</small>
+                ${item.revisionId ? `
+                  <div style="display:flex;gap:6px">
+                    <button type="button" class="wp-btn light" data-diff="${esc(item.revisionId)}" style="padding:6px 11px;font-size:12px">Diff ansehen / Zurücksetzen</button>
+                  </div>
+                ` : ''}
               </div>
-            `).join('') || '<p>Noch keine Einträge.</p>'}
+            `).join('')}
           </div>
         </div>
       `;
-    } else if (page === 'modules') {
+    } else if (page === 'editor') {
+      if (srv.online) {
+        try {
+          const rf = await fetch(`${srv.base}/api/team/files`);
+          if (rf.ok) fileListCache = (await rf.json()).files || [];
+        } catch {}
+      }
+      const editableFiles = fileListCache.filter(f => f.editable);
+      if (editableFiles.length && !editableFiles.some(f => f.path === selectedPath)) {
+        selectedPath = editableFiles[0].path;
+      }
+      let currentContent = '';
+      if (srv.online && selectedPath) {
+        try {
+          const rc = await fetch(`${srv.base}/api/team/files/read?path=${encodeURIComponent(selectedPath)}`);
+          if (rc.ok) currentContent = (await rc.json()).content || '';
+        } catch {}
+      }
+
+      const backendFiles = editableFiles.filter(f => f.path.startsWith('backend/'));
+      const frontendFiles = editableFiles.filter(f => f.path.startsWith('web/'));
+
+      body = `
+        <div class="wp-studio">
+          <div>
+            <div class="wp-tree">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                <strong style="font:800 13.5px Nunito,sans-serif">Dateien auf Hetzner</strong>
+                <button type="button" class="wp-btn light" id="btn-new-file" style="padding:5px 9px;font-size:11.5px">+ Neue Datei</button>
+              </div>
+
+              <div class="wp-tree-grp">Backend · Python-Modelle</div>
+              ${backendFiles.map(f => `
+                <button type="button" class="wp-file-item ${f.path === selectedPath ? 'on' : ''}" data-path="${esc(f.path)}">
+                  <span>${esc(f.path.replace('backend/integrations/', ''))}</span>
+                </button>
+              `).join('')}
+
+              <div class="wp-tree-grp">Frontend · Dorf-GUI</div>
+              ${frontendFiles.map(f => `
+                <button type="button" class="wp-file-item ${f.path === selectedPath ? 'on' : ''}" data-path="${esc(f.path)}">
+                  <span>${esc(f.path.replace(/^web\//, ''))}</span>
+                </button>
+              `).join('')}
+            </div>
+
+            <div class="wp-card" style="margin-top:14px;padding:14px">
+              <strong style="display:block;font:800 13.5px Nunito,sans-serif;margin-bottom:6px">Datei oder ZIP direkt in Server-Ordner laden</strong>
+              <form id="up-form" style="display:flex;flex-direction:column;gap:8px">
+                <label style="font:800 12px Nunito,sans-serif">Zielordner auf Hetzner:
+                  <select class="wp-inp" id="up-dir" style="margin-top:3px;padding:7px;font-size:12.5px">
+                    <option value="backend/integrations/phoneme_analyses">backend/integrations/phoneme_analyses/</option>
+                    <option value="backend/integrations/prosody_ballon">backend/integrations/prosody_ballon/</option>
+                    <option value="backend/integrations/mouth_fotomodul">backend/integrations/mouth_fotomodul/</option>
+                    <option value="web/signs">web/signs/ (Gebärdenvideos .mp4)</option>
+                    <option value="web/img">web/img/ (Bilder .jpg/.webp/.png)</option>
+                    <option value="web/samples">web/samples/ (Audio .wav)</option>
+                    <option value="uploads">Allgemeiner Team-Speicher</option>
+                  </select>
+                </label>
+                <input class="wp-inp" id="up-file" type="file" required style="padding:7px;font-size:12px">
+                <label style="display:flex;align-items:center;gap:6px;font:800 12px Nunito,sans-serif">
+                  <input type="checkbox" id="up-unpack" checked>
+                  Falls <code>.zip</code>: direkt im Zielordner entpacken
+                </label>
+                <input class="wp-inp" id="up-note" type="text" placeholder="Kurzkommentar (optional)" style="padding:7px;font-size:12.5px">
+                <button type="submit" class="wp-btn">Auf Server hochladen</button>
+              </form>
+            </div>
+          </div>
+
+          <div class="wp-editor-box">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+              <div>
+                <code style="font:700 14.5px ui-monospace,Consolas,monospace;color:#ffcf7a" id="ed-path-lbl">${esc(selectedPath)}</code>
+                <div style="font:700 12px Nunito,sans-serif;color:#cbb598;margin-top:2px">
+                  ${selectedPath.endsWith('.py') ? 'Python-Backend — wird beim Speichern auf Syntax geprüft und sofort per Hot-Reload aktiviert.' : 'Frontend-Datei — ist nach dem Speichern sofort unter der Server-URL live.'}
+                </div>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+                <input id="ed-note" type="text" placeholder="Änderungsnotiz (optional)" style="padding:7px 10px;border-radius:9px;border:1px solid rgba(255,235,205,.25);background:#2b211a;color:#fff;font:700 12.5px Nunito,sans-serif;width:200px">
+                <button type="button" class="wp-btn green" id="btn-save-file">Auf Server speichern &amp; live schalten</button>
+              </div>
+            </div>
+            <textarea class="wp-code-area" id="ed-textarea" spellcheck="false"></textarea>
+          </div>
+        </div>
+      `;
+
+      setTimeout(() => {
+        const ta = document.getElementById('ed-textarea');
+        if (ta) ta.value = currentContent;
+      }, 0);
+    } else if (page === 'settings') {
       const mPhon = mods.phoneme_analyses || {};
       const mPros = mods.prosody_ballon || {};
       const mFoto = mods.mouth_fotomodul || {};
+      const effMin = cfg.muehlrad.minDbfs ?? cfg.muehlrad.defaultMinDbfs;
+      const effMax = cfg.muehlrad.maxDbfs ?? cfg.muehlrad.defaultMaxDbfs;
 
       body = `
         <div class="wp-cards">
           <div class="wp-card">
             <span class="wp-tag own">Modul 1 · POST /v1/analyses</span>
-            <h3 style="margin-top:8px">Phonemerkennung, GOP &amp; Ähnlichkeit</h3>
-            <p>Genutzt von <strong>Brücke (Phase 2)</strong>, <strong>Hüpfpfad</strong> und <strong>Satz-Puzzle</strong>. Sendet 16-kHz-Mono-WAV + <code>targetText</code>.</p>
-            <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:8px">
-              Eigene Server-URL (leer = eingebauter Cloud-Endpunkt):
-              <input class="wp-inp" id="m-phon-url" type="url" value="${esc(mPhon.url || '')}" placeholder="https://mein-phonem-server.example/v1/analyses" style="margin-top:4px">
-            </label>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button type="button" class="wp-btn green" id="save-phon">Für alle speichern</button>
-              <button type="button" class="wp-btn light" id="test-phon">Jetzt live testen</button>
-            </div>
-            <pre id="out-phon" hidden style="background:#f3e7d0;padding:10px;border-radius:10px;font-size:12px;overflow-x:auto;margin-top:10px"></pre>
+            <h3 style="margin-top:8px">Phoneme, GOP &amp; Ähnlichkeit</h3>
+            <p>Leer lassen = nutzt den Python-Code direkt auf diesem Hetzner-Server (<code>backend/integrations/phoneme_analyses/router.py</code>). Alternativ externe URL eintragen:</p>
+            <input class="wp-inp" id="m-phon-url" type="url" value="${esc(mPhon.url || '')}" placeholder="Leer = direkt auf Hetzner-Server" style="margin-bottom:10px">
+            <button type="button" class="wp-btn green" id="save-phon">Für alle speichern</button>
           </div>
 
           <div class="wp-card">
             <span class="wp-tag own">Modul 2 · POST /v1/prosody</span>
-            <h3 style="margin-top:8px">Ballonfahrt · Tonhöhe &amp; Prosodie</h3>
-            <p>Steuert die Auswertung der <strong>Ballonfahrt</strong> (Live im Browser oder mit zusätzlichem WAV-POST an <code>/v1/prosody</code>).</p>
-            <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:8px">
-              Modus:
-              <select class="wp-inp" id="m-pros-mode" style="margin-top:4px">
-                <option value="browser_live" ${mPros.mode !== 'backend_post' ? 'selected' : ''}>Live im Browser (AudioWorklet + Pitchy)</option>
-                <option value="backend_post" ${mPros.mode === 'backend_post' ? 'selected' : ''}>Live + Flug-WAV an /v1/prosody senden</option>
-              </select>
-            </label>
-            <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:8px">
-              Eigene Prosodie-URL (leer = Praat/Parselmouth auf Cloud-Server):
-              <input class="wp-inp" id="m-pros-url" type="url" value="${esc(mPros.url || '')}" placeholder="https://mein-prosodie-server.example/v1/prosody" style="margin-top:4px">
-            </label>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button type="button" class="wp-btn green" id="save-pros">Für alle speichern</button>
-              <button type="button" class="wp-btn light" id="test-pros">Jetzt live testen</button>
-            </div>
-            <pre id="out-pros" hidden style="background:#f3e7d0;padding:10px;border-radius:10px;font-size:12px;overflow-x:auto;margin-top:10px"></pre>
+            <h3 style="margin-top:8px">Ballonfahrt &amp; Prosodie</h3>
+            <select class="wp-inp" id="m-pros-mode" style="margin-bottom:8px">
+              <option value="browser_live" ${mPros.mode !== 'backend_post' ? 'selected' : ''}>Live im Browser (AudioWorklet + Pitchy)</option>
+              <option value="backend_post" ${mPros.mode === 'backend_post' ? 'selected' : ''}>Live + Flug-WAV an Hetzner /v1/prosody senden</option>
+            </select>
+            <input class="wp-inp" id="m-pros-url" type="url" value="${esc(mPros.url || '')}" placeholder="Leer = Praat/Python auf Hetzner-Server" style="margin-bottom:10px">
+            <button type="button" class="wp-btn green" id="save-pros">Für alle speichern</button>
           </div>
 
           <div class="wp-card">
             <span class="wp-tag own">Modul 3 · POST /v1/fotomodul</span>
-            <h3 style="margin-top:8px">Fotomodul · Mundbild &amp; Ampel</h3>
-            <p>Nimmt MP4/MOV-Video + <code>targetText</code> entgegen und liefert synchronisiertes Ergebnisvideo + Grün/Gelb/Rot-Abschnitte.</p>
+            <h3 style="margin-top:8px">Fotomodul (Video &amp; Ampel)</h3>
             <label style="display:flex;align-items:center;gap:8px;font:800 13.5px Nunito,sans-serif;margin-bottom:8px">
               <input type="checkbox" id="m-foto-vis" ${mFoto.showInVillage !== false ? 'checked' : ''}>
-              Fotomodul-Station im Dorf anzeigen
+              Fotomodul im Dorf anzeigen
             </label>
-            <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:8px">
-              Eigene Fotomodul-URL (leer = Cloud-FFmpeg-Vorschau):
-              <input class="wp-inp" id="m-foto-url" type="url" value="${esc(mFoto.url || '')}" placeholder="https://mein-fotomodul-server.example/v1/fotomodul" style="margin-top:4px">
-            </label>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button type="button" class="wp-btn green" id="save-foto">Für alle speichern</button>
-              <a class="wp-btn light" href="fotomodul.html">Fotomodul öffnen</a>
-            </div>
+            <input class="wp-inp" id="m-foto-url" type="url" value="${esc(mFoto.url || '')}" placeholder="Leer = Python/FFmpeg auf Hetzner-Server" style="margin-bottom:10px">
+            <button type="button" class="wp-btn green" id="save-foto">Für alle speichern</button>
           </div>
         </div>
 
-        <div class="wp-card" style="margin-top:16px">
-          <h3 style="margin-top:0">Modul-Paket oder Referenzdatei für das Team hochladen (.zip, .py, .json, .wav, .mp4)</h3>
-          <p>Dateien werden direkt auf dem Cloud-Server abgelegt, im Änderungsprotokoll vermerkt und können von allen Teammitgliedern geladen werden.</p>
-          <form id="up-form" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;align-items:end">
-            <label style="font:800 13px Nunito,sans-serif">Teilprojekt
-              <select class="wp-inp" id="up-mod" style="margin-top:4px">
-                <option value="phoneme_analyses">Phoneme &amp; GOP</option>
-                <option value="prosody_ballon">Ballonfahrt &amp; Prosodie</option>
-                <option value="mouth_fotomodul">Fotomodul (Mundbild)</option>
-                <option value="korpus_studie">Korpus &amp; Studie</option>
-              </select>
-            </label>
-            <label style="font:800 13px Nunito,sans-serif">Datei auswählen
-              <input class="wp-inp" id="up-file" type="file" required style="margin-top:4px;padding:8px">
-            </label>
-            <label style="font:800 13px Nunito,sans-serif">Kurzbeschreibung
-              <input class="wp-inp" id="up-note" type="text" placeholder="z. B. sprachanalyse v0.3 / Testvideo" style="margin-top:4px">
-            </label>
-            <button type="submit" class="wp-btn">Hochladen</button>
-          </form>
-
-          ${(srv.uploads && srv.uploads.length) ? `
-            <div style="margin-top:14px;display:flex;flex-direction:column;gap:6px">
-              ${srv.uploads.map(u => `
-                <div style="background:#f6ebd6;padding:8px 12px;border-radius:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;font:700 13px Nunito,sans-serif">
-                  <span><strong>${esc(u.originalName)}</strong> (${u.sizeKb} KB · ${esc(u.module)}) — ${esc(u.note || u.actor)}</span>
-                  <a class="wp-btn light" href="${esc(srv.base + u.downloadPath)}" target="_blank" style="padding:5px 10px;font-size:12px">Herunterladen</a>
-                </div>
-              `).join('')}
-            </div>
-          ` : ''}
-        </div>
-      `;
-    } else if (page === 'thresholds') {
-      const effMin = cfg.muehlrad.minDbfs ?? cfg.muehlrad.defaultMinDbfs;
-      const effMax = cfg.muehlrad.maxDbfs ?? cfg.muehlrad.defaultMaxDbfs;
-      body = `
         <div class="wp-card" style="margin-bottom:16px">
-          <h3 style="margin-top:0">Gemeinsame Schwellenwerte (gelten sofort für alle Nutzer)</h3>
+          <h3 style="margin-top:0">Gemeinsame Bewertungsschwellen &amp; Übungsparameter</h3>
           <div class="wp-cards">
             <div>
-              <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:8px">Stufe <code>sehr_gut</code> (0..1)
+              <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:8px">Schwelle <code>sehr_gut</code> (0..1)
                 <input class="wp-inp" type="number" step="0.05" id="c-sg" value="${cfg.scoreLevels.sehr_gut}">
               </label>
-              <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:8px">Stufe <code>gut</code> (0..1)
+              <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:8px">Schwelle <code>gut</code> (0..1)
                 <input class="wp-inp" type="number" step="0.05" id="c-g" value="${cfg.scoreLevels.gut}">
               </label>
-              <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:8px">Stufe <code>fast</code> (0..1)
+              <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:8px">Schwelle <code>fast</code> (0..1)
                 <input class="wp-inp" type="number" step="0.05" id="c-f" value="${cfg.scoreLevels.fast}">
               </label>
             </div>
             <div>
-              <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:8px">Mühlrad <code>minDbfs</code> (untere Zielring-Grenze)
+              <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:8px">Mühlrad <code>minDbfs</code>
                 <input class="wp-inp" type="number" step="1" id="c-mindb" value="${effMin}">
               </label>
-              <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:8px">Mühlrad <code>maxDbfs</code> (obere Zielring-Grenze)
+              <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:8px">Mühlrad <code>maxDbfs</code>
                 <input class="wp-inp" type="number" step="1" id="c-maxdb" value="${effMax}">
               </label>
               <label style="display:flex;align-items:center;gap:8px;font:800 13.5px Nunito,sans-serif;margin-top:16px">
                 <input type="checkbox" id="c-brp2" ${cfg.bruecke.usePhonemeScore ? 'checked' : ''}>
-                Brücke Phase 2 (Lautnähe im Brückenbau) aktivieren
+                Brücke Phase 2 (Phonem-Score) aktivieren
               </label>
             </div>
           </div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:10px">
-            <button type="button" class="wp-btn green" id="c-save-shared">Für das gesamte Team speichern</button>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="button" class="wp-btn green" id="c-save-shared">Für das gesamte Team auf Server speichern</button>
             <button type="button" class="wp-btn light" id="c-reset-shared">Auf Übergabe-Standard zurücksetzen</button>
           </div>
         </div>
 
         <div class="wp-card">
-          <h3 style="margin-top:0">Lokaler Browser-Schnelltest (10 Mock-Fälle aus Abschnitt 5)</h3>
-          <p>Nur in diesem Browser aktiv, um Fehlermeldungen und Randfälle in Hüpfpfad &amp; Satz-Puzzle zu prüfen, ohne andere Teammitglieder zu stören.</p>
+          <h3 style="margin-top:0">Lokaler Browser-Mock (nur für eigenen Browser-Test der 10 Fehlerfälle)</h3>
           <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-            <select class="wp-inp" id="local-preset" style="max-width:380px">
+            <select class="wp-inp" id="local-preset" style="max-width:360px">
               ${MOCK_PRESETS.map(p => `<option value="${p.id}" ${p.id === preset ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}
             </select>
-            <button type="button" class="wp-btn" id="save-local-preset">Lokal setzen</button>
+            <button type="button" class="wp-btn" id="save-local-preset">Nur lokal setzen</button>
           </div>
         </div>
       `;
-    } else if (page === 'code') {
-      const attempts = getAttemptHistory().slice(0, 10);
+    } else if (page === 'tester') {
+      let logs = [];
+      if (srv.online) {
+        try {
+          const rl = await fetch(`${srv.base}/api/team/logs`, { headers: authHeaders(false) });
+          if (rl.ok) logs = (await rl.json()).logs || [];
+        } catch {}
+      }
+
       body = `
-        <div class="wp-card" style="margin-bottom:16px">
-          <h3 style="margin-top:0">Direkter Code- &amp; Container-Zugriff (GitHub Auto-Deploy)</h3>
-          <p>Jeder Commit auf <code>main</code> aktualisiert automatisch innerhalb von ~2 Minuten sowohl die Webseite als auch den deutschen Cloud-Server:</p>
-          <ul style="font:700 14px/1.65 Nunito,sans-serif">
-            <li><strong>Gesamtes Repository:</strong> <a href="https://github.com/ypdobr/phonia" target="_blank">github.com/ypdobr/phonia</a></li>
-            <li><strong>Dorf-GUI bearbeiten:</strong> <a href="https://github.com/ypdobr/phonia/tree/main/web" target="_blank">web/</a> (HTML, JS, <code>config/endpoints.json</code>)</li>
-            <li><strong>Modul 1 (Phoneme / GOP Python-Slot):</strong> <a href="https://github.com/ypdobr/phonia/tree/main/backend/integrations/phoneme_analyses" target="_blank">backend/integrations/phoneme_analyses/</a></li>
-            <li><strong>Modul 2 (Ballonfahrt / Prosodie Python-Slot):</strong> <a href="https://github.com/ypdobr/phonia/tree/main/backend/integrations/prosody_ballon" target="_blank">backend/integrations/prosody_ballon/</a></li>
-            <li><strong>Modul 3 (Fotomodul / Face Landmarks Python-Slot):</strong> <a href="https://github.com/ypdobr/phonia/tree/main/backend/integrations/mouth_fotomodul" target="_blank">backend/integrations/mouth_fotomodul/</a></li>
-          </ul>
-          <pre style="background:#f3e7d0;padding:12px;border-radius:12px;font-size:13px;overflow-x:auto">docker run --rm -p 7860:7860 ghcr.io/ypdobr/phonia:latest</pre>
+        <div class="wp-cards">
+          <div class="wp-card">
+            <h3 style="margin-top:0">1. Test <code>POST /v1/analyses</code> (WAV)</h3>
+            <input class="wp-inp" id="t1-text" type="text" value="Tasche" placeholder="Soll-Text (Wort oder Satz)" style="margin-bottom:8px">
+            <input class="wp-inp" id="t1-file" type="file" accept="audio/*" style="margin-bottom:8px;padding:7px;font-size:12px">
+            <button type="button" class="wp-btn green" id="t1-run">Senden (leer = Beispiel tasche.wav)</button>
+            <pre id="t1-out" style="background:#f3e7d0;padding:10px;border-radius:10px;font-size:11.8px;overflow:auto;max-height:200px;margin-top:10px">Bereit.</pre>
+          </div>
+
+          <div class="wp-card">
+            <h3 style="margin-top:0">2. Test <code>POST /v1/prosody</code> (Ballon-WAV)</h3>
+            <select class="wp-inp" id="t2-curve" style="margin-bottom:8px">
+              <option value="rise">Frage-Anstieg (rise)</option>
+              <option value="fall">Aussage-Abfall (fall)</option>
+              <option value="hill">Tonhöhenbogen (hill)</option>
+              <option value="flat">Halteton (flat)</option>
+            </select>
+            <input class="wp-inp" id="t2-file" type="file" accept="audio/*" style="margin-bottom:8px;padding:7px;font-size:12px">
+            <button type="button" class="wp-btn green" id="t2-run">Senden (leer = Beispiel morgen_frage.wav)</button>
+            <pre id="t2-out" style="background:#f3e7d0;padding:10px;border-radius:10px;font-size:11.8px;overflow:auto;max-height:200px;margin-top:10px">Bereit.</pre>
+          </div>
+
+          <div class="wp-card">
+            <h3 style="margin-top:0">3. Test <code>POST /v1/fotomodul</code> (Video)</h3>
+            <input class="wp-inp" id="t3-text" type="text" value="Tür – Tier" placeholder="Soll-Text" style="margin-bottom:8px">
+            <input class="wp-inp" id="t3-file" type="file" accept="video/*" style="margin-bottom:8px;padding:7px;font-size:12px">
+            <button type="button" class="wp-btn green" id="t3-run">Senden (leer = Beispiel kamera.mp4)</button>
+            <pre id="t3-out" style="background:#f3e7d0;padding:10px;border-radius:10px;font-size:11.8px;overflow:auto;max-height:200px;margin-top:10px">Bereit.</pre>
+          </div>
         </div>
 
         <div class="wp-card">
-          <h3 style="margin-top:0">Letzte Übungsversuche in diesem Browser (AttemptResult, ${attempts.length})</h3>
-          <pre style="background:#f3e7d0;padding:12px;border-radius:12px;font-size:12px;max-height:240px;overflow:auto">${esc(JSON.stringify(attempts, null, 2))}</pre>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <h3 style="margin:0">Live Python-Server-Logs auf Hetzner (${logs.length})</h3>
+            <button type="button" class="wp-btn light" id="btn-refresh-logs">Aktualisieren</button>
+          </div>
+          <pre style="background:#16120e;color:#f5ece0;padding:14px;border-radius:14px;font:500 12px/1.45 ui-monospace,Consolas,monospace;max-height:360px;overflow:auto">${
+            logs.length
+              ? logs.map(l => `[${fmtTime(l.timestamp)}] [${l.level}] (${l.source}) ${esc(l.message)}`).join('\n')
+              : 'Noch keine Log-Einträge.'
+          }</pre>
         </div>
       `;
     }
@@ -382,69 +499,145 @@ async function renderAdmin(sess) {
       <div class="wp-shell">
         <aside class="wp-side">
           <div class="wp-brand">
-            <b>PHONIA Team</b>
-            <small>${esc(sess.userDisplay)} · ${esc(sess.role)}</small>
+            <b>PHONIA Server</b>
+            <small>Angemeldet als: <code>${esc(sess.loginName)}</code><br>${esc(sess.role)}</small>
           </div>
           <nav class="wp-nav">
             ${menus.map(([id, lbl]) => `<button type="button" class="${page === id ? 'on' : ''}" data-nav="${id}">${esc(lbl)}</button>`).join('')}
           </nav>
           <div style="margin-top:auto;display:flex;flex-direction:column;gap:8px">
-            <a class="wp-btn gold" href="index.html">Zum Dorf</a>
+            <a class="wp-btn gold" href="index.html">Zur Dorf-Oberfläche</a>
             <button type="button" class="wp-btn light" id="wp-logout">Abmelden</button>
           </div>
         </aside>
         <main class="wp-main">
           <div class="wp-top">
-            <h1>${esc(menus.find(m => m[0] === page)?.[1] || 'Übersicht')}</h1>
-            <a class="wp-btn light" href="index.html?demo">Dorf im Demo-Modus</a>
+            <h1>${esc(menus.find(m => m[0] === page)?.[1] || 'Server-Studio')}</h1>
+            <a class="wp-btn light" href="index.html?demo" target="_blank">Dorf im Demo-Modus</a>
           </div>
-          ${flashMsg ? `<div id="wp-flash" style="background:#2d5e1e;color:#fff;padding:10px 14px;border-radius:12px;font:800 14px Nunito,sans-serif;margin-bottom:12px">${esc(flashMsg)}</div>` : ''}
+          ${flashMsg ? `<div style="background:${flashErr ? '#9e2c16' : '#2d5e1e'};color:#fff;padding:10px 14px;border-radius:12px;font:800 13.8px Nunito,sans-serif;margin-bottom:12px">${esc(flashMsg)}</div>` : ''}
           ${serverBanner}
           ${body}
         </main>
       </div>
     `;
 
+    flashMsg = '';
+
     root.querySelectorAll('[data-nav]').forEach(b => {
-      b.onclick = () => { page = b.dataset.nav; draw(); };
+      b.onclick = () => { page = b.dataset.nav; sess.page = page; localStorage.setItem(SESSION_KEY, JSON.stringify(sess)); draw(); };
     });
     root.querySelector('#wp-logout').onclick = () => {
       localStorage.removeItem(SESSION_KEY);
       renderLogin();
     };
 
-    const headers = () => ({
-      'Content-Type': 'application/json',
-      'X-Phonia-Token': sess.token,
-      'X-Phonia-Actor': sess.userDisplay
+    root.querySelectorAll('[data-diff]').forEach(b => {
+      b.onclick = () => openDiffModal(b.dataset.diff, srv.base);
     });
 
-    async function postSharedConfig(payload, okMsg) {
-      if (!srv.base) return showFlash('Kein Cloud-Server erreichbar.');
-      const r = await fetch(`${srv.base}/api/team/config`, {
-        method: 'POST',
-        headers: headers(),
-        body: JSON.stringify(payload)
-      });
-      if (!r.ok) return showFlash('Fehler beim Speichern (HTTP ' + r.status + ').');
-      resetConfigOverride();
-      showFlash(okMsg);
-    }
-
+    // Overview note
     const noteForm = root.querySelector('#note-form');
     if (noteForm) {
       noteForm.onsubmit = async e => {
         e.preventDefault();
-        const area = root.querySelector('#note-area').value;
-        const summary = root.querySelector('#note-text').value.trim();
-        if (!summary || !srv.base) return;
         const r = await fetch(`${srv.base}/api/team/note`, {
           method: 'POST',
-          headers: headers(),
-          body: JSON.stringify({ area, summary })
+          headers: authHeaders(true),
+          body: JSON.stringify({ area: root.querySelector('#note-area').value, summary: root.querySelector('#note-text').value.trim() })
         });
-        if (r.ok) showFlash('Update im Team-Protokoll gespeichert.');
+        if (r.ok) notify('Status-Notiz gespeichert.');
+        else notify('Speichern fehlgeschlagen.', true);
       };
+    }
+
+    // Editor wiring
+    root.querySelectorAll('[data-path]').forEach(b => {
+      b.onclick = () => { selectedPath = b.dataset.path; draw(); };
+    });
+
+    const btnNewFile = root.querySelector('#btn-new-file');
+    if (btnNewFile) {
+      btnNewFile.onclick = async () => {
+        const p = prompt('Pfad für neue Datei (unter backend/integrations/... oder web/...):', 'backend/integrations/phoneme_analyses/mein_modul.py');
+        if (!p) return;
+        const r = await fetch(`${srv.base}/api/team/files/write`, {
+          method: 'POST',
+          headers: authHeaders(true),
+          body: JSON.stringify({ path: p.trim(), content: '# Neue Datei\n', note: 'Neue Datei angelegt' })
+        });
+        const res = await r.json().catch(() => ({}));
+        if (!r.ok) return notify(res.detail || 'Anlegen fehlgeschlagen.', true);
+        selectedPath = p.trim().replace(/^\/+/, '');
+        notify(`Datei ${selectedPath} angelegt.`);
+      };
+    }
+
+    const btnSaveFile = root.querySelector('#btn-save-file');
+    if (btnSaveFile) {
+      const saveNow = async () => {
+        const content = document.getElementById('ed-textarea').value;
+        const note = document.getElementById('ed-note').value.trim();
+        btnSaveFile.disabled = true;
+        btnSaveFile.textContent = 'Speichert...';
+        const r = await fetch(`${srv.base}/api/team/files/write`, {
+          method: 'POST',
+          headers: authHeaders(true),
+          body: JSON.stringify({ path: selectedPath, content, note })
+        });
+        const res = await r.json().catch(() => ({}));
+        if (!r.ok) {
+          btnSaveFile.disabled = false;
+          btnSaveFile.textContent = 'Auf Server speichern & live schalten';
+          alert('Nicht gespeichert:\n' + (res.detail || 'HTTP ' + r.status));
+          return;
+        }
+        notify(`Gespeichert & live: ${selectedPath} (+${res.added} / -${res.removed} Zeilen)${res.reload ? ' · ' + res.reload : ''}`);
+      };
+      btnSaveFile.onclick = saveNow;
+      const ta = document.getElementById('ed-textarea');
+      if (ta) {
+        ta.onkeydown = e => {
+          if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+            e.preventDefault();
+            saveNow();
+          }
+        };
+      }
+    }
+
+    const upForm = root.querySelector('#up-form');
+    if (upForm) {
+      upForm.onsubmit = async e => {
+        e.preventDefault();
+        const f = root.querySelector('#up-file').files?.[0];
+        if (!f) return;
+        const fd = new FormData();
+        fd.append('file', f);
+        fd.append('targetDir', root.querySelector('#up-dir').value);
+        fd.append('unpackZip', root.querySelector('#up-unpack').checked ? 'true' : 'false');
+        fd.append('note', root.querySelector('#up-note').value.trim());
+        const r = await fetch(`${srv.base}/api/team/upload`, {
+          method: 'POST',
+          headers: authHeaders(false),
+          body: fd
+        });
+        const res = await r.json().catch(() => ({}));
+        if (r.ok) notify(`Upload erfolgreich: ${res.uploaded?.deployedInto || f.name}`);
+        else notify(res.detail || 'Upload fehlgeschlagen.', true);
+      };
+    }
+
+    // Settings wiring
+    async function postSharedConfig(payload, msg) {
+      const r = await fetch(`${srv.base}/api/team/config`, {
+        method: 'POST',
+        headers: authHeaders(true),
+        body: JSON.stringify(payload)
+      });
+      if (!r.ok) return notify('Speichern fehlgeschlagen (HTTP ' + r.status + ').', true);
+      resetConfigOverride();
+      notify(msg);
     }
 
     const savePhon = root.querySelector('#save-phon');
@@ -453,32 +646,11 @@ async function renderAdmin(sess) {
         const url = root.querySelector('#m-phon-url').value.trim();
         postSharedConfig({
           area: 'Phoneme (/v1/analyses)',
-          summary: url ? `Phonem-Endpunkt auf ${url} gesetzt` : 'Phonem-Endpunkt auf Cloud-Standard gesetzt',
+          summary: url ? `Phonem-URL auf ${url} gesetzt` : 'Phonem-Modul läuft direkt auf Hetzner-Server',
           endpointsPatch: { modules: { phoneme_analyses: { enabled: true, url } } }
-        }, 'Phonem-Schnittstelle für alle aktualisiert.');
+        }, 'Phonem-Modul für alle gespeichert.');
       };
     }
-
-    const testPhon = root.querySelector('#test-phon');
-    if (testPhon) {
-      testPhon.onclick = async () => {
-        const out = root.querySelector('#out-phon');
-        out.hidden = false;
-        out.textContent = 'Sende Beispielwort „Tasche“ (16 kHz WAV) an /v1/analyses...';
-        try {
-          const wav = await (await fetch('samples/tasche.wav')).blob();
-          const fd = new FormData();
-          fd.append('audio', wav, 'tasche.wav');
-          fd.append('request', JSON.stringify({ exerciseId: 'huepfpfad', itemId: 'tasche', targetType: 'word', targetText: 'Tasche', language: 'de' }));
-          const target = root.querySelector('#m-phon-url').value.trim() || `${srv.base}/v1/analyses`;
-          const r = await fetch(target, { method: 'POST', body: fd });
-          out.textContent = JSON.stringify(await r.json(), null, 2);
-        } catch (err) {
-          out.textContent = 'Test fehlgeschlagen: ' + err.message;
-        }
-      };
-    }
-
     const savePros = root.querySelector('#save-pros');
     if (savePros) {
       savePros.onclick = () => {
@@ -486,106 +658,98 @@ async function renderAdmin(sess) {
         const url = root.querySelector('#m-pros-url').value.trim();
         postSharedConfig({
           area: 'Ballon & Prosodie',
-          summary: `Ballonfahrt-Modus: ${mode}` + (url ? ` (${url})` : ''),
+          summary: `Ballonfahrt-Modus: ${mode}` + (url ? ` (${url})` : ' (Hetzner-Server)'),
           endpointsPatch: { modules: { prosody_ballon: { mode, url } } }
-        }, 'Ballonfahrt-/Prosodie-Einstellung für alle gespeichert.');
+        }, 'Ballon-/Prosodie-Einstellung gespeichert.');
       };
     }
-
-    const testPros = root.querySelector('#test-pros');
-    if (testPros) {
-      testPros.onclick = async () => {
-        const out = root.querySelector('#out-pros');
-        out.hidden = false;
-        out.textContent = 'Sende Beispielstimme an /v1/prosody...';
-        try {
-          const wav = await (await fetch('samples/morgen_frage.wav')).blob();
-          const fd = new FormData();
-          fd.append('audio', wav, 'morgen_frage.wav');
-          fd.append('targetText', 'Guten Morgen?');
-          fd.append('curve', 'rise');
-          fd.append('stageId', 'f2_frage');
-          const target = root.querySelector('#m-pros-url').value.trim() || `${srv.base}/v1/prosody`;
-          const r = await fetch(target, { method: 'POST', body: fd });
-          out.textContent = JSON.stringify(await r.json(), null, 2);
-        } catch (err) {
-          out.textContent = 'Test fehlgeschlagen: ' + err.message;
-        }
-      };
-    }
-
     const saveFoto = root.querySelector('#save-foto');
     if (saveFoto) {
       saveFoto.onclick = () => {
         const showInVillage = root.querySelector('#m-foto-vis').checked;
         const url = root.querySelector('#m-foto-url').value.trim();
         postSharedConfig({
-          area: 'Fotomodul (Video)',
-          summary: `Fotomodul ${showInVillage ? 'im Dorf sichtbar' : 'ausgeblendet'}` + (url ? ` · URL: ${url}` : ''),
+          area: 'Fotomodul',
+          summary: `Fotomodul ${showInVillage ? 'im Dorf sichtbar' : 'ausgeblendet'}` + (url ? ` (${url})` : ' (Hetzner-Server)'),
           endpointsPatch: { modules: { mouth_fotomodul: { showInVillage, enabled: true, url } } }
-        }, 'Fotomodul-Einstellung für alle gespeichert.');
+        }, 'Fotomodul-Einstellung gespeichert.');
       };
     }
-
-    const upForm = root.querySelector('#up-form');
-    if (upForm) {
-      upForm.onsubmit = async e => {
-        e.preventDefault();
-        const f = root.querySelector('#up-file').files?.[0];
-        if (!f || !srv.base) return;
-        const fd = new FormData();
-        fd.append('file', f);
-        fd.append('module', root.querySelector('#up-mod').value);
-        fd.append('note', root.querySelector('#up-note').value.trim());
-        const r = await fetch(`${srv.base}/api/team/upload`, {
-          method: 'POST',
-          headers: { 'X-Phonia-Token': sess.token, 'X-Phonia-Actor': sess.userDisplay },
-          body: fd
-        });
-        if (r.ok) showFlash(`Datei „${f.name}“ hochgeladen und im Team-Protokoll vermerkt.`);
-        else showFlash('Upload fehlgeschlagen (HTTP ' + r.status + ').');
-      };
-    }
-
     const saveSharedC = root.querySelector('#c-save-shared');
     if (saveSharedC) {
       saveSharedC.onclick = () => {
-        const sg = +root.querySelector('#c-sg').value;
-        const g = +root.querySelector('#c-g').value;
-        const f = +root.querySelector('#c-f').value;
-        const minDbfs = +root.querySelector('#c-mindb').value;
-        const maxDbfs = +root.querySelector('#c-maxdb').value;
+        const sg = +root.querySelector('#c-sg').value, g = +root.querySelector('#c-g').value, f = +root.querySelector('#c-f').value;
+        const minDbfs = +root.querySelector('#c-mindb').value, maxDbfs = +root.querySelector('#c-maxdb').value;
         const usePhonemeScore = root.querySelector('#c-brp2').checked;
         postSharedConfig({
           area: 'Schwellenwerte',
           summary: `Schwellen (${sg}/${g}/${f}), Mühlrad (${minDbfs}..${maxDbfs} dBFS), Brücke P2=${usePhonemeScore}`,
-          configPatch: {
-            scoreLevels: { sehr_gut: sg, gut: g, fast: f },
-            muehlrad: { minDbfs, maxDbfs },
-            bruecke: { usePhonemeScore }
-          }
-        }, 'Schwellenwerte für das gesamte Team gespeichert.');
+          configPatch: { scoreLevels: { sehr_gut: sg, gut: g, fast: f }, muehlrad: { minDbfs, maxDbfs }, bruecke: { usePhonemeScore } }
+        }, 'Schwellenwerte für das gesamte Team auf Hetzner gespeichert.');
       };
     }
-
     const resetSharedC = root.querySelector('#c-reset-shared');
     if (resetSharedC) {
-      resetSharedC.onclick = () => {
-        postSharedConfig({
-          reset: true,
-          area: 'Konfiguration',
-          summary: 'Alle Schwellenwerte und Modulpfade auf Übergabe-Standard zurückgesetzt'
-        }, 'Auf Standardwerte zurückgesetzt.');
-      };
+      resetSharedC.onclick = () => postSharedConfig({ reset: true, area: 'Reset', summary: 'Auf Übergabe-Standard zurückgesetzt' }, 'Standardwerte wiederhergestellt.');
+    }
+    const saveLocal = root.querySelector('#save-local-preset');
+    if (saveLocal) {
+      saveLocal.onclick = () => { setMockPreset(root.querySelector('#local-preset').value); notify('Lokaler Browser-Mock aktualisiert.'); };
     }
 
-    const saveLocalPreset = root.querySelector('#save-local-preset');
-    if (saveLocalPreset) {
-      saveLocalPreset.onclick = () => {
-        setMockPreset(root.querySelector('#local-preset').value);
-        showFlash('Lokaler Test-Fall für diesen Browser gesetzt.');
+    // Live Testers & Logs
+    const t1 = root.querySelector('#t1-run');
+    if (t1) {
+      t1.onclick = async () => {
+        const out = root.querySelector('#t1-out');
+        out.textContent = 'Läuft auf Hetzner...';
+        const t0 = performance.now();
+        try {
+          const blob = root.querySelector('#t1-file').files?.[0] || await (await fetch('samples/tasche.wav')).blob();
+          const fd = new FormData();
+          fd.append('audio', blob, 'test.wav');
+          fd.append('request', JSON.stringify({ exerciseId: 'huepfpfad', itemId: 'test', targetType: 'word', targetText: root.querySelector('#t1-text').value, language: 'de' }));
+          const r = await fetch(`${srv.base}/v1/analyses`, { method: 'POST', body: fd });
+          out.textContent = `HTTP ${r.status} (${Math.round(performance.now() - t0)} ms):\n` + JSON.stringify(await r.json(), null, 2);
+        } catch (err) { out.textContent = 'Fehler: ' + err.message; }
       };
     }
+    const t2 = root.querySelector('#t2-run');
+    if (t2) {
+      t2.onclick = async () => {
+        const out = root.querySelector('#t2-out');
+        out.textContent = 'Läuft auf Hetzner...';
+        const t0 = performance.now();
+        try {
+          const blob = root.querySelector('#t2-file').files?.[0] || await (await fetch('samples/morgen_frage.wav')).blob();
+          const fd = new FormData();
+          fd.append('audio', blob, 'test.wav');
+          fd.append('targetText', 'Guten Morgen?');
+          fd.append('curve', root.querySelector('#t2-curve').value);
+          fd.append('stageId', 'test');
+          const r = await fetch(`${srv.base}/v1/prosody`, { method: 'POST', body: fd });
+          out.textContent = `HTTP ${r.status} (${Math.round(performance.now() - t0)} ms):\n` + JSON.stringify(await r.json(), null, 2);
+        } catch (err) { out.textContent = 'Fehler: ' + err.message; }
+      };
+    }
+    const t3 = root.querySelector('#t3-run');
+    if (t3) {
+      t3.onclick = async () => {
+        const out = root.querySelector('#t3-out');
+        out.textContent = 'Video wird auf Hetzner verarbeitet...';
+        const t0 = performance.now();
+        try {
+          const blob = root.querySelector('#t3-file').files?.[0] || await (await fetch('signs/kamera.mp4')).blob();
+          const fd = new FormData();
+          fd.append('video', blob, blob.name || 'kamera.mp4');
+          fd.append('targetText', root.querySelector('#t3-text').value);
+          const r = await fetch(`${srv.base}/v1/fotomodul`, { method: 'POST', body: fd });
+          out.textContent = `HTTP ${r.status} (${Math.round(performance.now() - t0)} ms):\n` + JSON.stringify(await r.json(), null, 2);
+        } catch (err) { out.textContent = 'Fehler: ' + err.message; }
+      };
+    }
+    const btnLogs = root.querySelector('#btn-refresh-logs');
+    if (btnLogs) btnLogs.onclick = () => draw();
   }
 
   draw();
@@ -593,7 +757,7 @@ async function renderAdmin(sess) {
 
 try {
   const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
-  if (saved && saved.token && USER_HASHES[saved.token]) renderAdmin(saved);
+  if (saved && saved.token && USER_HASHES[saved.token]) renderStudio(saved);
   else renderLogin();
 } catch {
   renderLogin();

@@ -1,39 +1,46 @@
-<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src 'self' http://localhost:* https://*.trycloudflare.com https://*.fh-swf.de https: data: blob:"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PHONIA · Admin &amp; Steuerung</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="css/common.css">
+<!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src 'self' http://localhost:* https://*.trycloudflare.com https://*.fh-swf.de https: data: blob:"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PHONIA · Server-Studio &amp; Team-Zugang</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="css/common.css">
 <style>
 html,body{overflow-y:auto;background:#f0ece3;color:#2c2219;min-height:100%}
 .wp-login-bg{min-height:100vh;display:grid;place-items:center;background:radial-gradient(120% 100% at 50% 0%,#432f1f,#1e140c 76%);padding:20px}
-.wp-login-card{width:min(420px,94vw);background:#fffaf0;color:#2c2219;border-radius:26px;padding:30px 30px 28px;box-shadow:0 24px 66px rgba(0,0,0,.55),0 0 0 5px #6b492b}
-.wp-inp{width:100%;padding:12px 14px;border-radius:12px;border:1.5px solid rgba(58,42,28,.24);background:#fff;color:#2c2219;font:700 15px/1.2 Nunito,sans-serif}
+.wp-login-card{width:min(440px,94vw);background:#fffaf0;color:#2c2219;border-radius:26px;padding:30px 30px 28px;box-shadow:0 24px 66px rgba(0,0,0,.55),0 0 0 5px #6b492b}
+.wp-inp{width:100%;padding:11px 13px;border-radius:12px;border:1.5px solid rgba(58,42,28,.24);background:#fff;color:#2c2219;font:700 14.5px/1.2 Nunito,sans-serif;box-sizing:border-box}
 .wp-inp:focus{outline:3px solid #ffcf7a;border-color:#b5573a}
-.wp-shell{display:grid;grid-template-columns:250px 1fr;min-height:100vh}
-@media(max-width:840px){.wp-shell{grid-template-columns:1fr}.wp-side{display:flex;overflow-x:auto;padding:10px!important}.wp-nav{display:flex!important;gap:6px}}
+.wp-shell{display:grid;grid-template-columns:258px 1fr;min-height:100vh}
+@media(max-width:860px){.wp-shell{grid-template-columns:1fr}.wp-side{display:flex;overflow-x:auto;padding:10px!important}.wp-nav{display:flex!important;gap:6px}}
 .wp-side{background:#231810;color:#fff6e6;padding:22px 14px;display:flex;flex-direction:column;gap:16px}
 .wp-brand{padding:0 10px 12px;border-bottom:1px solid rgba(255,246,230,.12)}
-.wp-brand b{display:block;font:650 26px/1 Fraunces,serif;color:#ffcf7a}
-.wp-brand small{font:700 12.5px/1.3 Nunito,sans-serif;color:#cbb598}
+.wp-brand b{display:block;font:650 25px/1.05 Fraunces,serif;color:#ffcf7a}
+.wp-brand small{font:700 12.5px/1.35 Nunito,sans-serif;color:#cbb598;display:block;margin-top:4px}
 .wp-nav{display:flex;flex-direction:column;gap:5px}
-.wp-nav button{appearance:none;border:0;background:transparent;color:#ebd9c0;text-align:left;padding:11px 13px;border-radius:12px;font:800 14.5px/1.2 Nunito,sans-serif;cursor:pointer;display:flex;align-items:center;gap:10px;white-space:nowrap}
+.wp-nav button{appearance:none;border:0;background:transparent;color:#ebd9c0;text-align:left;padding:11px 13px;border-radius:12px;font:800 14px/1.2 Nunito,sans-serif;cursor:pointer;display:flex;align-items:center;gap:10px;white-space:nowrap}
 .wp-nav button:hover{background:rgba(255,246,230,.09)}
 .wp-nav button.on{background:#b5573a;color:#fff}
-.wp-main{padding:26px 32px 48px;max-width:1120px}
-@media(max-width:640px){.wp-main{padding:18px 16px 36px}}
-.wp-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:22px;padding-bottom:14px;border-bottom:1px solid rgba(58,42,28,.12)}
-.wp-top h1{margin:0;font:650 28px/1.1 Fraunces,serif}
-.wp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(270px,1fr));gap:16px;margin-bottom:20px}
+.wp-main{padding:24px 30px 48px;max-width:1320px;width:100%;box-sizing:border-box}
+@media(max-width:640px){.wp-main{padding:18px 14px 36px}}
+.wp-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:18px;padding-bottom:12px;border-bottom:1px solid rgba(58,42,28,.12)}
+.wp-top h1{margin:0;font:650 27px/1.1 Fraunces,serif}
+.wp-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(275px,1fr));gap:15px;margin-bottom:18px}
 .wp-card{background:#fffaf2;border:1px solid rgba(58,42,28,.13);border-radius:20px;padding:18px 20px;box-shadow:0 6px 18px rgba(45,28,10,.06)}
 .wp-card h3{margin:0 0 6px;font:650 19px/1.18 Fraunces,serif;color:#2c2219}
-.wp-card p{margin:0 0 12px;font:700 13.5px/1.38 Nunito,sans-serif;color:#664f38}
-.wp-switch-row{display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap}
-.wp-mode-btn{flex:1;appearance:none;border:1.5px solid rgba(58,42,28,.2);background:#f3e7d2;color:#3a2a1c;border-radius:12px;padding:9px 10px;font:800 12.8px/1.2 Nunito,sans-serif;cursor:pointer;text-align:center}
-.wp-mode-btn.on{background:#5f7347;color:#fff;border-color:#5f7347}
-.wp-btn{appearance:none;border:0;cursor:pointer;background:#3a2a1c;color:#fff6e6;border-radius:11px;padding:10px 16px;font:800 13.5px/1.1 Nunito,sans-serif;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
-.wp-btn.green{background:#5f7347}.wp-btn.gold{background:linear-gradient(#fff3d9,#ffdf9f);color:#2c2219;border:1px solid rgba(58,42,28,.2)}.wp-btn.light{background:#e7dac3;color:#2c2219}
+.wp-card p{margin:0 0 12px;font:700 13.5px/1.4 Nunito,sans-serif;color:#664f38}
+.wp-btn{appearance:none;border:0;cursor:pointer;background:#3a2a1c;color:#fff6e6;border-radius:11px;padding:9px 15px;font:800 13.5px/1.1 Nunito,sans-serif;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.wp-btn.green{background:#4d7a38}.wp-btn.gold{background:linear-gradient(#fff3d9,#ffdf9f);color:#2c2219;border:1px solid rgba(58,42,28,.2)}.wp-btn.light{background:#e7dac3;color:#2c2219}.wp-btn.red{background:#a63822;color:#fff}
 .wp-tag{display:inline-block;padding:3px 10px;border-radius:999px;font:800 11.5px/1.2 Nunito,sans-serif}
-.wp-tag.team{background:#dce8cf;color:#2f471c}.wp-tag.own{background:#faecc8;color:#734b10}
-.wp-slider-row{display:grid;grid-template-columns:180px 1fr 56px;align-items:center;gap:12px;margin-bottom:12px;font:800 14px Nunito,sans-serif}
-@media(max-width:560px){.wp-slider-row{grid-template-columns:1fr}}
-.wp-notice{background:#e3eed7;color:#284015;padding:10px 15px;border-radius:12px;font:800 13.5px Nunito,sans-serif;margin-bottom:14px;display:none}
-.wp-notice.on{display:block}
+.wp-tag.team{background:#dce8cf;color:#264215}.wp-tag.own{background:#faecc8;color:#734b10}
+
+.wp-studio{display:grid;grid-template-columns:300px 1fr;gap:16px;align-items:start}
+@media(max-width:960px){.wp-studio{grid-template-columns:1fr}}
+.wp-tree{background:#fffaf2;border:1px solid rgba(58,42,28,.15);border-radius:18px;padding:12px;max-height:70vh;overflow-y:auto}
+.wp-tree-grp{font:800 11.5px/1.2 Nunito,sans-serif;text-transform:uppercase;letter-spacing:.05em;color:#785d40;margin:10px 6px 5px}
+.wp-file-item{width:100%;appearance:none;border:0;background:transparent;text-align:left;padding:7px 9px;border-radius:9px;font:700 12.8px/1.25 ui-monospace,Consolas,monospace;color:#2c2219;cursor:pointer;display:flex;justify-content:space-between;gap:6px;word-break:break-all}
+.wp-file-item:hover{background:#f3e6cf}
+.wp-file-item.on{background:#3a2a1c;color:#fff6e6}
+.wp-editor-box{background:#1c1713;color:#f7efe2;border-radius:18px;padding:14px;border:2px solid #4a3522}
+.wp-code-area{width:100%;min-height:54vh;background:#14100d;color:#f8f1e5;border:1px solid rgba(255,235,205,.18);border-radius:12px;padding:12px;font:500 13px/1.48 ui-monospace,SFMono-Regular,Consolas,monospace;resize:vertical;box-sizing:border-box;tab-size:2}
+.wp-code-area:focus{outline:2px solid #ffcf7a}
+.wp-diff-bg{position:fixed;inset:0;background:rgba(15,10,6,.68);z-index:50;display:grid;place-items:center;padding:18px}
+.wp-diff-bg[hidden]{display:none}
+.wp-diff-card{width:min(920px,96vw);max-height:86vh;overflow:auto;background:#fffaf2;border-radius:22px;padding:22px;box-shadow:0 24px 64px rgba(0,0,0,.6)}
 </style></head><body>
 <div id="admin-root"></div>
 <script type="module" src="js/team.js"></script>

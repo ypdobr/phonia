@@ -1,8 +1,9 @@
-"""PHONIA Unified Modular Backend.
+"""PHONIA Unified Modular Backend & Hetzner Server-Studio.
 
 Serves:
 1. The complete Dorf web interface from `../web` at `/`
-2. Isolated REST module endpoints:
+2. Hetzner Server-Studio & Shared Team Workspace (`/api/team/*`)
+3. Isolated REST module endpoints:
    - `POST /v1/analyses`  (`backend/integrations/phoneme_analyses/router.py`)
    - `POST /v1/prosody`   (`backend/integrations/prosody_ballon/router.py`)
    - `POST /v1/fotomodul` (`backend/integrations/mouth_fotomodul/router.py`)
@@ -12,18 +13,19 @@ from __future__ import annotations
 
 import mimetypes
 import os
+import traceback
 from pathlib import Path
 
 import uvicorn
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import RedirectResponse
+from fastapi.responses import JSONResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.integrations.mouth_fotomodul.router import router as fotomodul_router
 from backend.integrations.phoneme_analyses.router import phoneme_status, router as phoneme_router
 from backend.integrations.prosody_ballon.router import prosody_status, router as prosody_router
-from backend.team_hub import router as team_router
+from backend.team_hub import log_server_event, router as team_router
 
 for ext, mime in (
     (".js", "text/javascript"),
@@ -39,13 +41,28 @@ for ext, mime in (
 ROOT_DIR = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT_DIR / "web"
 
-app = FastAPI(title="PHONIA Self-Service Dorf & Modular API", version="8.0")
+app = FastAPI(title="PHONIA Hetzner Server & Team-Studio", version="8.2")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+@app.middleware("http")
+async def studio_freshness_and_error_log(request: Request, call_next):
+    try:
+        response = await call_next(request)
+        p = request.url.path.lower()
+        if p == "/" or p.endswith((".html", ".js", ".mjs", ".css", ".json")) or p.startswith(("/api/", "/v1/")):
+            response.headers["Cache-Control"] = "no-cache"
+        return response
+    except Exception as exc:
+        tb = traceback.format_exc()
+        log_server_event("ERROR", request.url.path, f"{type(exc).__name__}: {exc}\n{tb}")
+        return JSONResponse({"status": "error", "detail": str(exc)}, status_code=500)
+
 
 app.include_router(phoneme_router)
 app.include_router(prosody_router)
@@ -72,7 +89,7 @@ def tls_check(domain: str = "") -> dict:
 def health() -> dict:
     return {
         "status": "ok",
-        "version": "8.0",
+        "version": "8.2",
         "web_mounted": WEB_DIR.is_dir(),
         "modules": {
             "phoneme_analyses": phoneme_status(),
