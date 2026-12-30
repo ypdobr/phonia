@@ -1,6 +1,6 @@
 {
   "_comment": "ZENTRALE SCHALTZENTRALE: Direkt auf GitHub bearbeitbar. URLs eintragen und committen, um externe Backends live anzubinden.",
-  "backendBaseUrl": "",
+  "backendBaseUrl": "https://phonia.167-233-124-251.sslip.io",
   "autoSameOriginBackend": true,
   "modules": {
     "phoneme_analyses": {
