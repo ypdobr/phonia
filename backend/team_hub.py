@@ -294,7 +294,7 @@ def _now_iso() -> str:
 def _client_ip(req: Request) -> str:
     xff = req.headers.get("x-forwarded-for")
     if xff:
-        return xff.split(",")[0].strip()
+        return xff.split(",")[-1].strip()
     return (req.client.host if req.client else "unknown") or "unknown"
 
 
@@ -314,9 +314,9 @@ def _require_session(token: str | None) -> tuple[str, str]:
 async def team_login(req: Request) -> dict[str, Any]:
     ip = _client_ip(req)
     now = time.time()
-    recent = [t for t in _failed_logins.get(ip, []) if now - t < 900]
-    if len(recent) >= 6:
-        raise HTTPException(status_code=429, detail="Zu viele Anmeldeversuche. Bitte 15 Minuten warten.")
+    recent = [t for t in _failed_logins.get(ip, []) if now - t < 60]
+    if len(recent) >= 10:
+        raise HTTPException(status_code=429, detail="Zu viele Anmeldeversuche. Bitte 1 Minute warten.")
 
     body = await req.json()
     username = re.sub(r"[^a-z0-9_-]", "", str(body.get("username") or "").strip().lower())
@@ -335,6 +335,7 @@ async def team_login(req: Request) -> dict[str, Any]:
         _failed_logins[ip] = recent
         raise HTTPException(status_code=401, detail="Benutzername oder Passwort stimmt nicht.")
 
+    _failed_logins.pop(ip, None)
     session_token = secrets.token_urlsafe(32)
     with _session_lock:
         sessions = _load_sessions()
