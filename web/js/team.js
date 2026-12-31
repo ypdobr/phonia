@@ -186,6 +186,10 @@ async function renderStudio(sess) {
     const si = srv.serverInfo || {};
     const hm = (srv.health && srv.health.modules) || {};
     const phonLive = Boolean(hm.phoneme_analyses?.sprachanalyse_embedded || hm.phoneme_analyses?.proxy_url || mods.phoneme_analyses?.url);
+    const phonTag = phonLive ? 'Live: Phonemmodell aktiv' : ({
+      laedt: 'Phonemmodell lädt gerade',
+      fehler: 'Fehler im Phonemmodell, siehe Tab 4'
+    }[hm.phoneme_analyses?.sprachanalyse_state] || 'Simulation (bereit für sprachanalyse)');
     const fotoLive = Boolean(hm.mouth_fotomodul?.proxy_url || mods.mouth_fotomodul?.url);
 
     const menus = [
@@ -211,8 +215,8 @@ async function renderStudio(sess) {
         ['1. Mühlrad (leicht)', 'Lautstärke (dBFS) im Zielring · 4 Graustufen-Zustände · 3 s füllen Mehlsack', 'muehle.html', 'Echt gemessen (Browser)', true],
         ['2. Brücke bauen (leicht)', 'Laute halten mit Biber im Bauhelm · Phase 1 Dauer, Phase 2 Lautnähe', 'bruecke.html', cfg.bruecke.usePhonemeScore ? (phonLive ? 'Phase 2 · Live' : 'Phase 2 · Simulation') : 'Echt gemessen (Phase 1)', !cfg.bruecke.usePhonemeScore || phonLive],
         ['3. Ballonfahrt (leicht)', 'Tonhöhe (F0 in Halbtönen) steuert Ballon in Bahn · unabhängig von Lautstärke', 'ballon.html', 'Echt gemessen (AudioWorklet + Pitchy)', true],
-        ['4. Hüpfpfad (mittel)', '10 Wörter über Steine im Sumpf · Frosch · ehrliche 10er-Auswertung', 'huepfpfad.html', phonLive ? 'Live: Phonemmodell aktiv' : 'Simulation (bereit für sprachanalyse)', phonLive],
-        ['5. Satz-Puzzle (schwer)', '12 Puzzleteile auf Holztisch · max. 1 Fokuswort markiert', 'satzpuzzle.html', phonLive ? 'Live: Phonemmodell aktiv' : 'Simulation (bereit für sprachanalyse)', phonLive],
+        ['4. Hüpfpfad (mittel)', '10 Wörter über Steine im Sumpf · Frosch · ehrliche 10er-Auswertung', 'huepfpfad.html', phonTag, phonLive],
+        ['5. Satz-Puzzle (schwer)', '12 Puzzleteile auf Holztisch · max. 1 Fokuswort markiert', 'satzpuzzle.html', phonTag, phonLive],
         ['Fotomodul (Mundbild)', 'Video-Upload (inkl. Kasse – Gasse) -> Ergebnisvideo & Ampelfeedback', 'fotomodul.html', fotoLive ? 'Live: Mundkinematik aktiv' : 'Simulation (bereit für SpeechAPI_v2)', fotoLive]
       ];
 
@@ -770,7 +774,9 @@ async function renderStudio(sess) {
   draw();
 }
 
-try {
+const { serverUrl } = location.hostname.endsWith('.github.io') ? await loadEndpoints() : {};
+if (serverUrl) location.replace(`${serverUrl}/team.html`); // the static copy has no login
+else try {
   const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
   if (saved && saved.token && saved.token.length >= 32) renderStudio(saved);
   else renderLogin();

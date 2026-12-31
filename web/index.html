@@ -23,6 +23,8 @@ h1 small{display:block;font:800 clamp(16px,1.45vw,23px)/1.3 Nunito,sans-serif;ma
 #rad{position:absolute;display:none;pointer-events:none;-webkit-mask-image:linear-gradient(#000 84%,rgba(0,0,0,.3) 93%,transparent);mask-image:linear-gradient(#000 84%,rgba(0,0,0,.3) 93%,transparent)}
 #rad img{display:block;width:100%;height:100%;animation:rad 24s linear infinite}
 @keyframes rad{to{transform:rotate(-360deg)}}
+@media(max-width:1360px){h1{top:62px}}
+@media(max-width:760px){h1{top:82px}}
 #aus{position:fixed;left:20px;bottom:18px;z-index:5;border:1.5px solid rgba(255,243,217,.3);background:rgba(28,18,10,.72);color:#ffeccb;font:800 14.5px Nunito,sans-serif;padding:.52em 1.05em;border-radius:99px;cursor:pointer}
 #aus[hidden]{display:none}
 body.hc-mode .village a .sign-card{background:#ffd269!important;color:#101418!important;border:2.5px solid #ffffff!important;box-shadow:none!important}
@@ -119,6 +121,7 @@ if (d) {
 
   const fit = () => {
     const { s, x0, y0 } = view(), up = innerWidth < innerHeight || innerWidth < 860;
+    const listTop = document.querySelector('h1').getBoundingClientRect().bottom + 12;
     for (const e of document.querySelectorAll('.village .p')) {
       Object.assign(e.style, { backgroundSize: 1344 * s + 'px ' + 756 * s + 'px', backgroundPosition: x0 + 'px ' + y0 + 'px' });
     }
@@ -131,7 +134,7 @@ if (d) {
       const e = document.getElementById(id), b = o[id];
       if (!e || !b) continue;
       if (up) {
-        Object.assign(e.style, { left: '7vw', width: '86vw', height: 'auto', top: (106 + idx * 86) + 'px' });
+        Object.assign(e.style, { left: '7vw', width: '86vw', height: 'auto', top: listTop + idx * Math.min(86, (innerHeight - listTop - 8) / order.length) + 'px' });
       } else {
         const top = y0 + b[1] * s;
         Object.assign(e.style, { left: x0 + b[0] * s + 'px', top: top + 'px', width: b[2] * s + 'px', height: Math.min(b[3] * s, innerHeight - 12 - top) + 'px' });

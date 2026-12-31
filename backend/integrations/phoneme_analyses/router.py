@@ -7,19 +7,23 @@ Implements the Section 5 contract for:
 
 Plug-in modes (checked in order):
 1. `PHONIA_ANALYSES_URL` env var -> transparent HTTP proxy to external model server.
-2. Drop `sprachanalyse/` into `backend/integrations/phoneme_analyses/sprachanalyse/` (or set `PHONIA_UEBERGABE_DIR`)
-   -> automatically runs Wav2Vec2 CommonPhone + GOP + articulatory similarity lookup table.
-3. Built-in acoustic baseline -> validates 16 kHz WAV (silence, too_quiet, clipped) and returns structured `WordResult[]`.
+2. Drop the team package `sprachanalyse/` into this folder (ZIP upload in the team portal, or set `PHONIA_UEBERGABE_DIR`)
+   -> `worker.py` runs `sprachanalyse.analysiere(datei, text)` in its own process (Wav2Vec2 CommonPhone + GOP).
+3. Built-in acoustic baseline -> validates 16 kHz WAV (silence, too_quiet, clipped) and returns `mode: "simulation"`.
+   Also used while the package is still loading or if it reports an error (see the server log in the team portal).
 """
 from __future__ import annotations
 
 import io
 import json
 import os
+import queue
 import re
+import subprocess
 import sys
 import tempfile
 import threading
+import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -32,7 +36,9 @@ from starlette.concurrency import run_in_threadpool
 
 HERE = Path(__file__).resolve().parent
 router = APIRouter(tags=["phoneme_analyses"])
-_model_lock = threading.Lock()
+WARMUP_WAV = HERE.parents[2] / "web" / "samples" / "tasche.wav"
+ANSWER_WITHIN_S = 7.0  # the exercises wait 8 s
+MIN_FREE_GB = 2.0  # CommonPhone needs about 1.9 GB
 
 PHONEME_CLUSTERS = [
     {"a", "aː", "ɐ"},
@@ -66,19 +72,150 @@ def _discover_sprachanalyse_dir() -> Path | None:
     env_dir = (os.environ.get("PHONIA_UEBERGABE_DIR") or "").strip()
     candidates = [Path(env_dir)] if env_dir else []
     candidates.append(HERE)
-    candidates.append(HERE / "Uebergabe")
+    candidates += sorted(p.parent.parent for depth in ("*", "*/*") for p in HERE.glob(f"{depth}/sprachanalyse/__init__.py"))
     for p in candidates:
         if (p / "sprachanalyse" / "__init__.py").is_file():
             return p.resolve()
     return None
 
 
+def _log(level: str, message: str) -> None:
+    from backend.team_hub import log_server_event
+
+    log_server_event(level, "sprachanalyse", message)
+
+
+def _free_memory_gb() -> float | None:
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) / 1048576
+    except OSError:
+        pass
+    return None
+
+
+class _ModelProcess:
+    """Keeps one `worker.py` process with the loaded model. States: aus, laedt, bereit, fehler."""
+
+    def __init__(self) -> None:
+        self.state = "aus"
+        self._proc: subprocess.Popen | None = None
+        self._waiting: dict[str, queue.Queue] = {}
+        self._write_lock = threading.Lock()
+        self._crashes = 0
+        self._timeouts = 0
+        self._stopped = False
+
+    def start(self, pkg_dir: Path) -> None:
+        self.state = "laedt"
+        threading.Thread(target=self._run, args=(pkg_dir,), daemon=True).start()
+
+    def stop(self) -> None:
+        self._stopped = True
+        self.state = "aus"
+        if self._proc:
+            self._proc.kill()
+
+    def _run(self, pkg_dir: Path) -> None:
+        while not self._stopped and self._crashes < 3:
+            reason = self._run_once(pkg_dir)
+            if self._stopped:
+                return
+            self._crashes += 1
+            self.state = "fehler" if self._crashes >= 3 or reason.startswith("!") else "laedt"
+            _log("ERROR", f"Paket sprachanalyse: {reason.lstrip('!')} Die Übungen laufen so lange als Simulation.")
+            if self.state == "fehler":
+                return
+
+    def _run_once(self, pkg_dir: Path) -> str:
+        free = _free_memory_gb()
+        if free is not None and free < MIN_FREE_GB:
+            return f"!Zu wenig Arbeitsspeicher frei ({free:.1f} GB, nötig sind etwa {MIN_FREE_GB:.0f} GB)."
+        cache = Path(os.environ.get("PHONIA_DATA_DIR") or tempfile.gettempdir()) / "modell_cache"
+        cache.mkdir(parents=True, exist_ok=True)
+        env = {**os.environ, "PYTHONUTF8": "1", "PYTHONDONTWRITEBYTECODE": "1", "TOKENIZERS_PARALLELISM": "false"}
+        env.setdefault("HF_HOME", str(cache / "huggingface"))  # models survive a new container
+        if os.name != "nt":
+            env["HOME"] = str(cache)
+        _log("INFO", "Paket sprachanalyse wird geladen (beim ersten Mal mit Modell-Download, etwa 1,3 GB).")
+        proc = subprocess.Popen(
+            [sys.executable, "-u", str(HERE / "worker.py"), str(pkg_dir), str(WARMUP_WAV)],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8", errors="replace", env=env,
+        )
+        self._proc = proc
+        if self._stopped:
+            proc.kill()
+        last_lines: list[str] = []
+
+        def drain() -> None:
+            for line in proc.stderr:
+                last_lines.append(line.rstrip())
+                del last_lines[:-12]
+
+        threading.Thread(target=drain, daemon=True).start()
+        for line in proc.stdout:
+            msg = json.loads(line)
+            if msg.get("ready") is False:
+                proc.wait(timeout=20)
+                return f"!{msg.get('error')}\n" + "\n".join(last_lines)
+            if msg.get("ready"):
+                self.state = "bereit"
+                _log("INFO", "Paket sprachanalyse ist aktiv. Die Übungen nutzen jetzt die echte Auswertung.")
+                continue
+            self._crashes = self._timeouts = 0
+            box = self._waiting.get(msg.get("id"))
+            if box:
+                box.put(msg)
+        code = proc.wait()
+        self.state = "laedt"
+        for box in list(self._waiting.values()):
+            box.put({})
+        return f"Prozess beendet (Code {code}, bei -9 fehlte Arbeitsspeicher).\n" + "\n".join(last_lines)
+
+    def ask(self, path: Path, text: str) -> dict[str, Any] | None:
+        """Result of `analysiere`, or None if the model is not ready, busy, failed or took too long."""
+        if self.state != "bereit" or len(self._waiting) >= 4:
+            return None
+        job_id, box = uuid.uuid4().hex, queue.Queue()
+        self._waiting[job_id] = box
+        try:
+            with self._write_lock:
+                self._proc.stdin.write(json.dumps({"id": job_id, "path": str(path), "text": text}) + "\n")
+                self._proc.stdin.flush()
+            answer = box.get(timeout=ANSWER_WITHIN_S)
+        except queue.Empty:
+            self._timeouts += 1
+            _log("ERROR", f"Auswertung von „{text}“ dauerte länger als {ANSWER_WITHIN_S:.0f} s.")
+            if self._timeouts >= 3:
+                self._timeouts = 0
+                self.state = "laedt"
+                self._proc.kill()  # `_run` starts it again
+            return None
+        except (OSError, ValueError):
+            return None
+        finally:
+            self._waiting.pop(job_id, None)
+        if answer.get("error"):
+            _log("ERROR", f"Paket sprachanalyse bei „{text}“: {answer['error']}")
+        return answer.get("result")
+
+
+if "_model" in globals():
+    _model.stop()  # hot reload after an edit or upload: start again with the new files
+_model = _ModelProcess()
+if not (os.environ.get("PHONIA_ANALYSES_URL") or "").strip():
+    _pkg = _discover_sprachanalyse_dir()
+    if _pkg is not None:
+        _model.start(_pkg)
+
+
 def phoneme_status() -> dict[str, Any]:
-    pkg_dir = _discover_sprachanalyse_dir()
     return {
         "endpoint": "/v1/analyses",
         "proxy_url": bool((os.environ.get("PHONIA_ANALYSES_URL") or "").strip()),
-        "sprachanalyse_embedded": pkg_dir is not None,
+        "sprachanalyse_embedded": _model.state == "bereit",
+        "sprachanalyse_state": _model.state,
     }
 
 
@@ -97,18 +234,15 @@ def phoneme_similarity(target: str, recognized: str | None) -> float:
     return 0.1
 
 
-def _run_embedded_sprachanalyse(audio_bytes: bytes, filename: str, target_text: str, pkg_dir: Path) -> dict[str, Any]:
-    if str(pkg_dir) not in sys.path:
-        sys.path.insert(0, str(pkg_dir))
-    from sprachanalyse import analysiere_datei  # type: ignore
-
+def _run_embedded_sprachanalyse(audio_bytes: bytes, filename: str, target_text: str) -> dict[str, Any] | None:
+    if _model.state != "bereit":
+        return None
     suffix = Path(filename).suffix or ".wav"
     with tempfile.NamedTemporaryFile(suffix=suffix, delete=False) as tmp:
         tmp.write(audio_bytes)
         tmp_path = Path(tmp.name)
     try:
-        with _model_lock:
-            return analysiere_datei(tmp_path, soll_text=target_text or None, mit_gop=bool(target_text), mit_pegelverlauf=False)
+        return _model.ask(tmp_path, target_text)
     finally:
         tmp_path.unlink(missing_ok=True)
 
@@ -145,9 +279,8 @@ def _map_sprachanalyse_output(req_id: str, raw: dict[str, Any], target_text: str
         words_out.append({"text": target_text, "score": round(p_mean, 2), "phonemes": []})
 
     overall = round(float(np.mean([w["score"] for w in words_out])), 2)
-    soll_ist = (raw.get("soll_ist") or {}).get("CommonPhone") or {}
-    per_val = soll_ist.get("per")
-    per_num = round(float(per_val), 3) if isinstance(per_val, (int, float)) else round(max(0.0, 1.0 - overall), 2)
+    per_100 = ((raw.get("aussprache") or {}).get("kennzahlen") or {}).get("abweichungen_je_100_sollaute")
+    per_num = round(float(per_100) / 100.0, 3) if isinstance(per_100, (int, float)) else round(max(0.0, 1.0 - overall), 2)
     reliable = True if target_type != "phoneme" else (duration_s >= 0.45)
     hint = {"phoneme": worst_ph, "text": PHONEME_HINTS.get(worst_ph, f"Achte besonders auf den Laut „{worst_ph}“.")} if (overall < 0.85 and worst_ph) else None
 
@@ -208,9 +341,8 @@ def evaluate_analyses_sync(audio_bytes: bytes, filename: str, req_obj: dict[str,
 
     target_text = str(req_obj.get("targetText") or "").strip()
     target_type = str(req_obj.get("targetType") or "word")
-    pkg_dir = _discover_sprachanalyse_dir()
-    if pkg_dir is not None:
-        raw = _run_embedded_sprachanalyse(audio_bytes, filename, target_text, pkg_dir)
+    raw = _run_embedded_sprachanalyse(audio_bytes, filename, target_text)
+    if raw and raw.get("gop"):
         return _map_sprachanalyse_output(req_id, raw, target_text, target_type, len(x) / float(sr))
 
     return _baseline_acoustic_analysis(req_id, x, sr, rms_db, target_text, target_type)
@@ -222,14 +354,17 @@ async def post_v1_analyses(audio: UploadFile = File(...), request: str = Form("{
     proxy_url = (os.environ.get("PHONIA_ANALYSES_URL") or "").strip()
     if proxy_url:
         target = proxy_url if proxy_url.endswith("/v1/analyses") else proxy_url.rstrip("/") + "/v1/analyses"
-        async with httpx.AsyncClient(timeout=9.0) as client:
-            resp = await client.post(
-                target,
-                data={"request": request},
-                files={"audio": (audio.filename or "aufnahme_16k.wav", raw_bytes, audio.content_type or "audio/wav")},
-            )
+        try:
+            async with httpx.AsyncClient(timeout=ANSWER_WITHIN_S) as client:
+                resp = await client.post(
+                    target,
+                    data={"request": request},
+                    files={"audio": (audio.filename or "aufnahme_16k.wav", raw_bytes, audio.content_type or "audio/wav")},
+                )
             resp.raise_for_status()
             return resp.json()
+        except Exception as exc:
+            _log("ERROR", f"Externer Dienst antwortet nicht ({type(exc).__name__}). Die Übungen laufen so lange als Simulation.")
 
     try:
         req_obj = json.loads(request) if request else {}

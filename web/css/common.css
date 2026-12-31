@@ -88,8 +88,13 @@ body.hc-mode .btn.rec-active{background:#ff6b52!important;color:#101418!importan
 @media(prefers-reduced-motion:reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+@media(max-width:1320px){
+  .ph-stage-tabs{top:66px;left:20px;right:20px}
+}
 @media(max-width:760px){
-  .ph-stage-tabs{top:62px;left:16px;right:16px}
-  .ph-hud{top:12px;right:12px;gap:5px}
   .home{left:12px;top:12px;font-size:14.5px}
+  .ph-hud{top:12px;right:12px;gap:5px;max-width:calc(100vw - 104px)}
+  .ph-hud .ph-pill{padding:6px 10px;font-size:12.5px}
+  .ph-stage-tabs{top:80px;left:12px;right:12px;gap:5px}
+  .ph-stage-tabs .ph-st-btn{padding:6px 10px;font-size:12.5px}
 }

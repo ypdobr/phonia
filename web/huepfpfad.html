@@ -1,8 +1,8 @@
 <!doctype html><html lang="de"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="connect-src 'self' http://localhost:* https://*.trycloudflare.com https://*.fh-swf.de https: data: blob:"><meta name="viewport" content="width=device-width,initial-scale=1"><title>PHONIA · Hüpfpfad</title><link rel="icon" href="favicon.svg"><link rel="stylesheet" href="css/common.css">
 <style>
 .shade{position:fixed;left:0;right:0;bottom:0;height:38vh;background:linear-gradient(transparent,rgba(14,18,14,.76));pointer-events:none;z-index:2}
-.hp-card{width:min(680px,94vw);display:grid;grid-template-columns:124px 1fr;gap:18px;align-items:center;text-align:left}
-@media(max-width:560px){.hp-card{grid-template-columns:1fr;justify-items:center;text-align:center}}
+.hp-card{display:grid;grid-template-columns:124px minmax(0,1fr);gap:18px;align-items:center;text-align:left}
+@media(max-width:560px){.hp-card{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}}
 .word-pic{width:118px;height:118px;border-radius:22px;background:#f4e7ce;border:2px solid rgba(58,42,28,.18);display:grid;place-items:center;padding:12px}
 .word-pic svg{width:100%;height:100%;display:block}
 .hp-word{font:650 clamp(34px,4vw,56px)/1.05 Fraunces,serif;color:var(--ink);margin:4px 0}

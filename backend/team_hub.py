@@ -383,32 +383,31 @@ def _validate_workspace_path(rel_path: str, for_write: bool = False) -> tuple[st
     return norm, full
 
 
-def _hot_reload_if_python(norm_rel: str) -> str | None:
-    if not norm_rel.endswith(".py") or not norm_rel.startswith("backend/integrations/"):
-        return None
-    parts = norm_rel[:-3].split("/")
-    mod_name = ".".join(parts)
-    try:
-        if mod_name in sys.modules:
-            importlib.reload(sys.modules[mod_name])
-        else:
-            importlib.import_module(mod_name)
-        if len(parts) >= 3:
-            router_mod = f"backend.integrations.{parts[2]}.router"
-            if router_mod != mod_name and router_mod in sys.modules:
-                importlib.reload(sys.modules[router_mod])
-        log_server_event("INFO", "hot-reload", f"Python-Modul live neu geladen: {mod_name}")
-        return f"Python-Modul {mod_name} live aktiviert"
-    except Exception as exc:
-        tb = traceback.format_exc()
-        log_server_event("ERROR", "hot-reload", f"Fehler beim Laden von {mod_name}: {exc}\n{tb}")
-        return f"Warnung beim Laden von {mod_name}: {exc} (Details im Tab Server-Logs)"
+def _hot_reload_if_python(*rel_paths: str) -> str | None:
+    """Reload each touched folder in `backend/integrations/` once, after all its files are in place."""
+    folders = {p.split("/")[2] for p in rel_paths if p.endswith(".py") and p.startswith("backend/integrations/") and p.count("/") >= 3}
+    messages = []
+    for folder in sorted(folders):
+        base = f"backend.integrations.{folder}"
+        if f"{base}.router" not in sys.modules:
+            continue
+        for name in [n for n in sys.modules if n.startswith(base + ".") and n != f"{base}.router"]:
+            del sys.modules[name]
+        try:
+            importlib.invalidate_caches()
+            importlib.reload(sys.modules[f"{base}.router"])
+            log_server_event("INFO", "hot-reload", f"Python-Modul live neu geladen: {folder}")
+            messages.append(f"Python-Modul {folder} live aktiviert")
+        except Exception as exc:
+            log_server_event("ERROR", "hot-reload", f"Fehler beim Laden von {folder}: {exc}\n{traceback.format_exc()}")
+            messages.append(f"Warnung beim Laden von {folder}: {exc} (Details im Tab Server-Logs)")
+    return " · ".join(messages) or None
 
 
 def restore_overlay_on_boot() -> None:
     if not OVERLAY_DIR.is_dir():
         return
-    restored = 0
+    restored: list[str] = []
     for src in OVERLAY_DIR.rglob("*"):
         if src.is_file():
             rel = src.relative_to(OVERLAY_DIR).as_posix()
@@ -418,17 +417,16 @@ def restore_overlay_on_boot() -> None:
             if WEB_DIR in dst.parents or INTEGRATIONS_DIR in dst.parents:
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(src, dst)
-                restored += 1
-                if rel.endswith(".py"):
-                    _hot_reload_if_python(rel)
+                restored.append(rel)
     if restored:
-        log_server_event("INFO", "boot", f"{restored} gespeicherte Team-Dateien wiederhergestellt.")
+        _hot_reload_if_python(*restored)
+        log_server_event("INFO", "boot", f"{len(restored)} gespeicherte Team-Dateien wiederhergestellt.")
 
 
 with _state_lock:
     _save_state(_load_state())
 restore_overlay_on_boot()
-log_server_event("INFO", "server", "PHONIA Hetzner Server-Studio v9.0 bereit.")
+log_server_event("INFO", "server", "PHONIA Hetzner Server-Studio v9.3 bereit.")
 
 
 @router.get("/state")
@@ -720,6 +718,7 @@ async def upload_module_artifact(
     actor_label = f"{login_name} ({role})"
     size_kb = round(len(raw) / 1024.0, 1)
     unpacked_count = 0
+    unpacked: list[str] = []
     deployed_into = None
 
     ws_rel_dir = ALLOWED_TARGET_DIRS[targetDir]
@@ -751,8 +750,8 @@ async def upload_module_artifact(
                         out_f.write_bytes(data_bytes)
                         ov_f.write_bytes(data_bytes)
                         unpacked_count += 1
-                        if rel_chk.endswith(".py"):
-                            _hot_reload_if_python(rel_chk)
+                        unpacked.append(rel_chk)
+                _hot_reload_if_python(*unpacked)
                 deployed_into = f"{ws_rel_dir}/ ({unpacked_count} Dateien entpackt)"
             except zipfile.BadZipFile:
                 raise HTTPException(status_code=400, detail="Ungültiges ZIP-Archiv.")

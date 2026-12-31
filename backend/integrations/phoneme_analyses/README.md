@@ -5,11 +5,14 @@ Dieser Ordner gehört ausschließlich zum Teilprojekt **Phonemerkennung / GOP / 
 ## Zwei Wege zur Anbindung (ohne andere Module anzufassen)
 
 ### Weg A: Eigenen Server / eigenes Repo per URL anbinden (30 Sekunden)
-1. Öffne auf GitHub [`web/config/endpoints.json`](../../../web/config/endpoints.json).
-2. Trage unter `modules.phoneme_analyses.url` deine Server-Adresse ein (z. B. `"https://mein-analyse-server.example/v1/analyses"`).
-3. Auf `main` committen — GitHub Actions aktualisiert das Live-Frontend automatisch.
+1. Im [Team-Studio](https://phonia.a7e97cfb.nip.io/team.html) anmelden und Tab 3 öffnen.
+2. Bei „Phoneme, GOP & Ähnlichkeit“ die Adresse des eigenen Servers eintragen (z. B. `https://mein-analyse-server.example/v1/analyses`) und speichern. Das gilt sofort für alle.
 
-### Weg B: `sprachanalyse`-Paket direkt hier in den Container legen
-1. Kopiere den Ordner `sprachanalyse/` direkt in dieses Verzeichnis (`backend/integrations/phoneme_analyses/sprachanalyse/__init__.py`).
-2. Kommentiere in [`backend/requirements.txt`](../../requirements.txt) `torch`, `torchaudio`, `transformers` und `panphon` ein.
-3. `router.py` erkennt `sprachanalyse/` beim Start automatisch, führt `analysiere_datei(...)` thread-sicher aus und liefert das `AnalysisResponse`-JSON (`score`, `per`, `words`, `phonemes`, `hint`) zurück.
+### Weg B: Paket `sprachanalyse` direkt auf dem Server laufen lassen
+1. Im [Team-Studio](https://phonia.a7e97cfb.nip.io/team.html) anmelden und Tab 2 öffnen.
+2. Den Ordner `sprachanalyse/` (oder den ganzen Ordner `Uebergabe/`) als ZIP hochladen, Zielordner `phoneme_analyses`. Modelle nicht mitschicken, die lädt der Server selbst.
+3. Nach ein bis zwei Minuten steht in der Übersicht „Live: Phonemmodell aktiv“.
+
+Aufgerufen wird `sprachanalyse.analysiere(datei, text)` in einem eigenen Prozess (`worker.py`). Fehlt etwas oder meldet das Paket einen Fehler, steht der Grund in Tab 4 bei den Server-Logs, und die Übungen laufen so lange als Simulation weiter.
+
+Weitere Python-Pakete gehören in [`backend/requirements.txt`](../../requirements.txt).

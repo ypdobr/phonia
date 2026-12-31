@@ -9,6 +9,7 @@ from __future__ import annotations
 import io
 import math
 import os
+import traceback
 from typing import Any
 
 import httpx
@@ -47,7 +48,13 @@ def _evaluate_prosody_sync(audio_bytes: bytes, target_text: str, curve: str, sta
         x = x.mean(axis=1)
     x = np.asarray(x, dtype=np.float64)
 
-    override = custom_prosody_hook(x, sr, target_text, curve, stage_id)
+    try:
+        override = custom_prosody_hook(x, sr, target_text, curve, stage_id)
+    except Exception:
+        from backend.team_hub import log_server_event
+
+        log_server_event("ERROR", "prosody_ballon", f"custom_prosody_hook:\n{traceback.format_exc()}")
+        override = None
     if override is not None:
         return override
 
@@ -109,13 +116,18 @@ async def post_v1_prosody(
     proxy_url = (os.environ.get("PHONIA_PROSODY_URL") or "").strip()
     if proxy_url:
         target = proxy_url if proxy_url.endswith("/v1/prosody") else proxy_url.rstrip("/") + "/v1/prosody"
-        async with httpx.AsyncClient(timeout=9.0) as client:
-            resp = await client.post(
-                target,
-                data={"targetText": targetText, "curve": curve, "stageId": stageId},
-                files={"audio": (audio.filename or "ballon_16k.wav", raw_bytes, "audio/wav")},
-            )
+        try:
+            async with httpx.AsyncClient(timeout=9.0) as client:
+                resp = await client.post(
+                    target,
+                    data={"targetText": targetText, "curve": curve, "stageId": stageId},
+                    files={"audio": (audio.filename or "ballon_16k.wav", raw_bytes, "audio/wav")},
+                )
             resp.raise_for_status()
             return resp.json()
+        except Exception as exc:
+            from backend.team_hub import log_server_event
+
+            log_server_event("ERROR", "prosody_ballon", f"Externer Dienst antwortet nicht ({type(exc).__name__}), Auswertung läuft hier.")
 
     return await run_in_threadpool(_evaluate_prosody_sync, raw_bytes, targetText, curve, stageId)

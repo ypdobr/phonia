@@ -14,6 +14,7 @@ import shutil
 import subprocess
 import tempfile
 import time
+import traceback
 import uuid
 from pathlib import Path
 from typing import Any
@@ -85,7 +86,14 @@ def _process_video_sync(raw_bytes: bytes, orig_name: str, target_text: str, exer
     wav_path = _extract_wav_16k(tmp_video)
 
     try:
-        custom_res = custom_mouth_pipeline(tmp_video, wav_path, target_text, exercise_id)
+        plugin_error = None
+        try:
+            custom_res = custom_mouth_pipeline(tmp_video, wav_path, target_text, exercise_id)
+        except Exception:
+            from backend.team_hub import log_server_event
+
+            log_server_event("ERROR", "mouth_fotomodul", f"custom_mouth_pipeline:\n{traceback.format_exc()}")
+            custom_res, plugin_error = None, "Eigenes Modul meldet einen Fehler, siehe Server-Logs."
         if custom_res is not None:
             return custom_res
 
@@ -138,6 +146,7 @@ def _process_video_sync(raw_bytes: bytes, orig_name: str, target_text: str, exer
             "exerciseId": exercise_id,
             "summary": "Simulation aktiv (hochgeladenes Video wurde nach der Zeitgrenzen-Extraktion sofort vom Server gelöscht).",
             "segments": segments,
+            **({"pluginError": plugin_error} if plugin_error else {}),
         }
     finally:
         tmp_video.unlink(missing_ok=True)
@@ -165,13 +174,18 @@ async def post_v1_fotomodul(
     proxy_url = (os.environ.get("PHONIA_FOTOMODUL_URL") or "").strip()
     if proxy_url:
         target = proxy_url if proxy_url.endswith("/v1/fotomodul") else proxy_url.rstrip("/") + "/v1/fotomodul"
-        async with httpx.AsyncClient(timeout=35.0) as client:
-            resp = await client.post(
-                target,
-                data={"targetText": targetText, "exerciseId": exerciseId},
-                files={"video": (video.filename or "aufnahme.mp4", raw_bytes, video.content_type or "video/mp4")},
-            )
+        try:
+            async with httpx.AsyncClient(timeout=35.0) as client:
+                resp = await client.post(
+                    target,
+                    data={"targetText": targetText, "exerciseId": exerciseId},
+                    files={"video": (video.filename or "aufnahme.mp4", raw_bytes, video.content_type or "video/mp4")},
+                )
             resp.raise_for_status()
             return resp.json()
+        except Exception as exc:
+            from backend.team_hub import log_server_event
+
+            log_server_event("ERROR", "mouth_fotomodul", f"Externer Dienst antwortet nicht ({type(exc).__name__}), es läuft die Simulation.")
 
     return await run_in_threadpool(_process_video_sync, raw_bytes, video.filename or "aufnahme.mp4", targetText, exerciseId)

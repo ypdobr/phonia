@@ -1,5 +1,6 @@
 {
   "_comment": "ZENTRALE SCHALTZENTRALE: Im Hetzner-Container werden alle /v1/*-Endpunkte automatisch über dieselbe Server-Domain bedient.",
+  "serverUrl": "https://phonia.a7e97cfb.nip.io",
   "backendBaseUrl": "",
   "autoSameOriginBackend": true,
   "modules": {
