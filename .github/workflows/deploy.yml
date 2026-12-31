@@ -84,11 +84,27 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Build and push Docker image
+      - name: Build Docker image
         uses: docker/build-push-action@v6
         with:
           context: .
-          push: true
+          load: true
+          push: false
           tags: |
             ${{ steps.meta.outputs.image }}:latest
             ${{ steps.meta.outputs.image }}:${{ github.sha }}
+
+      - name: Start the image once (a broken image never reaches the server)
+        run: |
+          IMAGE="${{ steps.meta.outputs.image }}:latest"
+          docker run --rm "$IMAGE" python -c "import torch, transformers, librosa, av, panphon.distance, silero_vad, ipapy, scipy"
+          docker run -d --name probe -p 7860:7860 "$IMAGE"
+          for i in $(seq 30); do curl -sf http://localhost:7860/api/health && break; sleep 1; done
+          curl -sf http://localhost:7860/index.html > /dev/null
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:7860/api/team/state)" = "401"
+          docker rm -f probe
+
+      - name: Push Docker image
+        run: |
+          docker push "${{ steps.meta.outputs.image }}:latest"
+          docker push "${{ steps.meta.outputs.image }}:${{ github.sha }}"
