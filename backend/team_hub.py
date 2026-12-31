@@ -58,84 +58,84 @@ SESSION_TTL_SECONDS = 7 * 86400
 USER_VERIFIERS: dict[str, dict[str, str]] = {
     "6de4673424d0de29b9ad448cadc8efb0280b4ca3af2c91d97b930fcb5fca9e6d": {
         "role": "Administrator",
-        "salt": "110ff93046395526eb064e803d16c47a",
-        "verifier": "29edbec0e5220774e6564ea1b7a986a598785576b8f063e3b2e866b8bd8c1c24",
+        "salt": "f50d3668a29fdb3e54dcc043a9ea606c",
+        "verifier": "acc580bca11e36a19d8b65999f0844de830ffd7383bc8878afcd436549a14aed"
     },
     "2c966b8488d155176d7080f2339e415c29f537d27227184ec2d72fb8f748ac06": {
         "role": "Team-Vollzugriff",
-        "salt": "05e9af18331f56c4aaa23cf7bec9879e",
-        "verifier": "f7941ba671a9b2fd0b7cd90bf947ccdd8ad5c64b99e6f7c2ce6d2575fb41f540",
+        "salt": "b8b61a788dcc252f8b29de91b1501a22",
+        "verifier": "2ff9fd758925023933dc66252ba23849871bf24bfa46ca0eb37c39349477f63e"
     },
     "fca5280bfed4ee28c8178ef23d534cb79db4f8c49c7ed1508b367487016a96f7": {
         "role": "Frontend & Cloud-Architektur",
-        "salt": "8c93cb65bc07179457ab234bb9ef4a02",
-        "verifier": "7fe90c9a73bc24224aab337947f184645a740a856eb709f4a30b5e82fd4a6a94",
+        "salt": "58750c5d185cdff6bea3f5477e89faf2",
+        "verifier": "f3c71a36426dba7ce67cb6df283a4cfb38591788b4678b3b6b6d4e5359ba0bfb"
     },
     "2225dca30511b70ecb68a40a0ad5b16390232a9ab418934ca9869ef93421ccdb": {
         "role": "Phonemerkennung & GOP (/v1/analyses)",
-        "salt": "b4c6dd66bbb7a6a00159b1ca4997f12e",
-        "verifier": "f31a961d00e908f68cc3e941c558b5f88c0f7dbb3db350ee3ffe244edf5ad029",
+        "salt": "1b8214dfab1d5c594aa50321675fc4d3",
+        "verifier": "f7657c4ae8d5087baada2f791f7392fd73ae2d42da4b40018547bf1599d33095"
     },
     "e2cbaaf1ec1a436b3e9431fc270b8cb3c68427189ee41ce960fe07a84a51841a": {
         "role": "Ballonfahrt & Prosodie (/v1/prosody)",
-        "salt": "85e618ecdde8b09913a133e79becf661",
-        "verifier": "40984dd85b338c0a57686c200f8ff9738665ec37c79fc2e989fdf04023b984c2",
+        "salt": "365c989733da44cf5beef7cccc139c83",
+        "verifier": "6cf513667706e4d47754f1d260893c28bd58fc6d845ccfd7ba6650ebbf3532a2"
     },
     "edda80e06f8217f0c3ef5599069322c54fd6d8b985e91379d322077b5142c091": {
         "role": "Fotomodul & Mundkinematik (/v1/fotomodul)",
-        "salt": "566efb647cfff9ff5adb322a9d3dd6ca",
-        "verifier": "5afd530a4f8cf43319a29d1f4fa6df939a3f688ed9a7b347809d3a308e69a804",
+        "salt": "9ebb9997cd1cd032620b08995809e3a6",
+        "verifier": "5b370f2d2e5465ee699941fa04b4d6d1e37f44cfc811973704a184a61d9acb28"
     },
     "e4adae8c2d66612392ab965846cc0d717825ee4d7a4cde9294143d933a29f7ef": {
         "role": "Fotomodul & Mundkinematik (/v1/fotomodul)",
-        "salt": "4b61cdb1dc03a05da8f3471a986723d2",
-        "verifier": "e4b6a59b69ebaddb8b327621dcec7cc093a9fa9b959de1d752828b942eb63411",
+        "salt": "d366b91c906a22502d8f84623fb78a05",
+        "verifier": "8623173cb8345ac00649e05888572594c6add2feca0c42227a956a20cfed25f0"
     },
     "db51c22241e483e6eda784b2f696599252e45d4ab6133e62a4a9819888ec3245": {
         "role": "Fotomodul & Visuelle Analyse (/v1/fotomodul)",
-        "salt": "24139b13acf91eddb90cb10836915cce",
-        "verifier": "2157353c14acf06d4a701d1ac0966cf47f2109a82250071c544be762f49a1adc",
+        "salt": "e271372665983572bcae4cb7fc3c9a20",
+        "verifier": "a26cb4691ae59b8da6842af9ab8b20da1799d63bfaa8a0f1ff5797a090193132"
     },
     "84fa6033cfb7f4586746dd184790afde3f3073057cf2848dcde62e73282cb3c5": {
         "role": "Übungskorpus & Evaluation",
-        "salt": "ce73983ee6a5ef7bac9eacc5323018f7",
-        "verifier": "ccf93675b2a9af88c27af0741a83b25ee142a816a086804f3535764cd0098df5",
+        "salt": "b6bba98e840349ae6a13ed0aaf3e0212",
+        "verifier": "53c5ccdd9a955a2e0080d814d7301eabdde9761f3d00f7f6a90f21ea97fa9297"
     },
     "d14e813e8a4e1563344e15738eb0fe09d257e27534c96db23d9b56d6098bfa27": {
         "role": "Studie & Organisation",
-        "salt": "1d13ff9269019dcc2bb6e0126658a2b0",
-        "verifier": "94afa3b374668433e502eb94a56f30872d615cb33ea1a51b1675bc43b80c2d8b",
+        "salt": "8b49ac4251b9f3c7dadd45443b7db94f",
+        "verifier": "d76dee368c9dbaf6f86801831bcef56e8f8e7b7e6ad8f8761b8b00736862e2d5"
     },
     "75ff0fd4a088a2e0ae0c88316f3e6b0809fd6cf9d85f971b54a456ab76ff1a9a": {
         "role": "Studie & Gebärdensprache",
-        "salt": "6959d28f48d1ccfe88db3c9cc923b58e",
-        "verifier": "6b64143faef915fce443ecee8876d36fa33984267d3757a2930a08b6a5e0d7c6",
+        "salt": "1226e8eacb722c3541b4df38e9e9ab89",
+        "verifier": "19d9158640014a083836f76466bce1137b9c0113b2e9df4659eb55a98ab89a91"
     },
     "827dd56382f4ebd9e7c91d9227d23877d7c88638986c8d34f23f76c662190c76": {
         "role": "Studie & Gebärdensprache",
-        "salt": "edaaf6e3b0942f6e56542dbab15a4c2d",
-        "verifier": "d978fa4003f6c9154d9bc43789fc4286973510491c3debb067447e7ef70467be",
+        "salt": "4b0fa6ff87ea95b975fb48bd0b951ad7",
+        "verifier": "833a59a45e6b7f7ecdaf39d6fbacf6359c5a414f6afecb1946603a38633cd042"
     },
     "faf0f9d58f093e58bd811e4caabb3c1d49c92be99cb66093105db0e5450dd9ab": {
         "role": "Rekrutierung & Studie",
-        "salt": "22a29f7d3977732083c7feece9062fe7",
-        "verifier": "49709d9b3beb68e76571a03044a9f8ef04b5532b9850dd9bcd30b182fcf11d49",
+        "salt": "2be178b3ae13cb291c341c14c4680aa4",
+        "verifier": "548bb3177077faa9274c0476bb5947fc610a3d01e38751da749fb004c0849cf4"
     },
     "8814702ace8f7b9145ecfc9bff71e620808bfbedaea78e07e4e006c4abb4a0e8": {
         "role": "Prosodie & Analyse",
-        "salt": "24a07ce855c9b15c328471bad700cb6d",
-        "verifier": "097973d0559d15e3b515b65a58494cd63698cfba2d97a71072bbf481f30c000d",
+        "salt": "98458c31a8866009239e45ddf7f6c790",
+        "verifier": "dd8557b10681403b03a05afafb7b3c08d7a63433b398b673e6c40cb239bfe00e"
     },
     "b75797de09229a4854b405881dc8543cb5e083016dba7797206a1b39a8a4979b": {
         "role": "Betreuung & Infrastruktur",
-        "salt": "ae9dcc949db4ed606f6895015660e4de",
-        "verifier": "ff364e746093abbbbb4615ecf377861fe1fa6886569ba26fc1d9f6effc02b76a",
+        "salt": "3e221e241347b479d1f18737daf349a1",
+        "verifier": "c8bf459181c18ec02dc5b2531f9fe4ca41a10802e9585ea5fd1eb06c93ffc0e4"
     },
     "1691f70db12ba9dac5e5ff85e6c38c0ef1e42e8e350142444d137849055c37ea": {
         "role": "Projektleitung",
-        "salt": "8a2c2c487ff5725b51c3765362c71b97",
-        "verifier": "51584a81fc100a0d09e9d7994b932f2ebc847d120c7db98f08a6371dd7de362b",
-    },
+        "salt": "68e3dbde96e54626d1615251128ac9dd",
+        "verifier": "278aa6388d16a596c83ea98f294a326be7f2b369fe61e38e0a6f6c7547bea01b"
+    }
 }
 
 _failed_logins: dict[str, list[float]] = {}
