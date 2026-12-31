@@ -1,5 +1,4 @@
-// Fotomodul UI controller (Video-Upload -> Synchronized Result Video + Ampelfeedback)
-// Connects automatically to `modules.mouth_fotomodul.url` in `config/endpoints.json`!
+// Fotomodul UI controller (Video-Upload + exerciseId -> Result Video + Ampelfeedback)
 import { mountExerciseShell, loadEndpoints } from './phonia_core.js';
 import { analyzeMouthVideo, resolveFotomodulUrl } from './adapters/mouth_fotomodul.js';
 
@@ -14,33 +13,36 @@ await mountExerciseShell({
 const endpoints = await loadEndpoints();
 const liveUrl = resolveFotomodulUrl(endpoints);
 $('#fm-endpoint-info').textContent = liveUrl
-  ? `Verbunden mit Backend: ${liveUrl}`
-  : 'Simulationsmodus aktiv. Für echtes Backend URL in config/endpoints.json (mouth_fotomodul.url) eintragen.';
+  ? 'Hinweis: Dein Video wird zur Analyse an unseren PHONIA-Server (Deutschland) gesendet und direkt nach der Auswertung gelöscht.'
+  : 'Lokale Simulationsvorschau aktiv (Video verlässt dieses Gerät nicht).';
 
 let recordedBlob = null;
 
 async function runEvaluation(fileOrBlob) {
-  const targetText = $('#fm-target').value;
+  const sel = $('#fm-target');
+  const targetText = sel.value;
+  const exerciseId = sel.selectedOptions?.[0]?.dataset?.exid || 'kasse_gasse';
   $('#fm-status').textContent = 'Videoanalyse läuft...';
   $('#fm-status').className = 'ph-status-tag think';
   $('#fm-fox').src = 'img/fox_think.webp';
 
   try {
-    const res = await analyzeMouthVideo(endpoints, fileOrBlob, targetText);
-    $('#fm-status').textContent = 'Auswertung fertig';
+    const res = await analyzeMouthVideo(endpoints, fileOrBlob, targetText, exerciseId);
+    const isLivePipeline = res.mode === 'live_pipeline';
+    $('#fm-status').textContent = isLivePipeline ? 'Auswertung fertig' : 'Auswertung fertig · Simulation';
     $('#fm-status').className = 'ph-status-tag ok';
     $('#fm-fox').src = 'img/fox_happy.webp';
-    $('#fm-mode-badge').textContent = res.mode === 'simulation' ? 'Simulation' : 'Live-Backend';
+    $('#fm-mode-badge').textContent = isLivePipeline ? 'Live-Analyse' : 'Simulation (Testdaten)';
 
     const vbox = $('#fm-vbox');
     if (res.resultVideoUrl) {
       vbox.innerHTML = `<video id="fm-vid" src="${res.resultVideoUrl}" controls playsinline></video>`;
     } else {
-      vbox.innerHTML = `<div style="padding:20px;text-align:center;font:700 14.5px Nunito,sans-serif">Auswertung abgeschlossen (${res.segments?.length || 0} Zeitabschnitte). Kein Video ausgewählt — im Live-Betrieb erscheint hier das annotierte Ergebnisvideo.</div>`;
+      vbox.innerHTML = `<div style="padding:20px;text-align:center;font:700 14.5px Nunito,sans-serif">Simulation abgeschlossen (${res.segments?.length || 0} Zeitabschnitte). Wähle links eine Videodatei aus, um das Video synchron abzuspielen.</div>`;
     }
 
     const segs = res.segments || [];
-    const labels = { gruen: 'Grün · Passt', gelb: 'Gelb · Nah dran', rot: 'Rot · Hinweis' };
+    const labels = { gruen: 'Grün · Passt', gelb: 'Gelb · Nah dran', rot: 'Rot · Abweichend' };
     $('#fm-ampel').innerHTML = segs.map((sg, i) => `
       <button type="button" class="fm-seg ${sg.status}" data-idx="${i}">
         <div>${sg.word}</div>
@@ -64,7 +66,7 @@ async function runEvaluation(fileOrBlob) {
   } catch (err) {
     $('#fm-status').textContent = 'Verbindungsfehler';
     $('#fm-status').className = 'ph-status-tag rec';
-    $('#fm-detail').textContent = 'Backend nicht erreichbar: ' + err.message;
+    $('#fm-detail').textContent = 'Analyse nicht erreichbar: ' + err.message;
   }
 }
 

@@ -1,23 +1,25 @@
-"""PHONIA Hetzner Server Studio (`/api/team/*`).
+"""PHONIA Hetzner Server-Studio (`/api/team/*`) — Cryptographically Hardened v9.0.
 
-Gives every authenticated team member WordPress-like full browser access on the Hetzner server:
-- Live Overview & Chronological Change Log (with unified Diffs & 1-click Version Revert)
-- Full In-Browser File Explorer & Code Editor for BOTH Frontend (`web/`) and Backend (`backend/integrations/`)
-  with Python syntax check + live `importlib.reload` hot-activation + persistent `/app/data/workspace_overlay`
-- Direct File & ZIP Package Unpacker (e.g. drop `sprachanalyse.zip` into `backend/integrations/phoneme_analyses/` or `.mp4` into `web/signs/`)
-- Shared No-Code Thresholds, Corpus & External API Switchboard
-- Live Audio/Video Endpoint Tester + Real-Time Python Server Logs + 1-Click Workspace Backup `.zip`
+Security architecture:
+- Zero hashes or secrets accepted as tokens: `POST /api/team/login` verifies plaintext credentials over HTTPS
+  using 600,000-iteration PBKDF2-HMAC-SHA256 with unique 16-byte random per-user salts and `hmac.compare_digest`.
+- Issues random 256-bit ephemeral session tokens (`secrets.token_urlsafe(32)`) stored only on the server (`0600`).
+- Every `/api/team/*` endpoint (read and write) requires a valid active session token (`HTTP 401` otherwise).
+- Strict per-IP login rate limiting (`HTTP 429` after 6 failed attempts within 15 minutes).
 """
 from __future__ import annotations
 
 import collections
 import difflib
+import hashlib
+import hmac
 import importlib
 import io
 import json
 import logging
 import os
 import re
+import secrets
 import shutil
 import sys
 import tempfile
@@ -35,12 +37,12 @@ from fastapi.responses import FileResponse, StreamingResponse
 
 router = APIRouter(prefix="/api/team", tags=["team_hub"])
 _state_lock = threading.Lock()
+_session_lock = threading.Lock()
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 WEB_DIR = (ROOT_DIR / "web").resolve()
 INTEGRATIONS_DIR = (ROOT_DIR / "backend" / "integrations").resolve()
 
-# Core studio shell files remain read-only so no edit can ever lock the team out of /team.html
 PROTECTED_REL_PATHS = {
     "web/team.html",
     "web/admin.html",
@@ -48,31 +50,95 @@ PROTECTED_REL_PATHS = {
 }
 
 EDITABLE_TEXT_EXTS = {".html", ".js", ".mjs", ".css", ".json", ".py", ".md", ".txt", ".svg", ".csv"}
+PBKDF2_ITERATIONS = 600_000
+SESSION_TTL_SECONDS = 7 * 86400
 
-# Salted SHA-256 digests (`phonia-wp:<login>:phonia2027`) — zero plaintext personal names in public git
-ALLOWED_USER_HASHES: dict[str, str] = {
-    "dda80494ed332919092d3098b262cb55e476edb3f42ae6c6a06e40c796510d25": "Administrator",
-    "114f5db0428d065648d3a37fb96b0eb04f2dbe13890d3f06590f57b012219099": "Team-Vollzugriff",
-    "b889c3fd798d89f2df6c3647525215e4904197b1e5dc25bf80a911da38eaddb0": "Frontend & Cloud-Architektur",
-    "f68079c48220d3c3d117d3834d3994bdb42545a6d2ac0cd724dd78af7d6a88a0": "Phonemerkennung & GOP (/v1/analyses)",
-    "559747940e06e72cda4c1936dc2c67135f8732e207a55a840e51c545bd1eb036": "Ballonfahrt & Prosodie (/v1/prosody)",
-    "6c8396521651c8d96ccd4e4c5acbd8af378fcd2008cd817a2dd158f0526a8b4b": "Fotomodul & Mundkinematik (/v1/fotomodul)",
-    "93a48fa4b035642ef9776878b5274012d2a4b2c765fbbcb04f29a50230b100f6": "Fotomodul & Mundkinematik (/v1/fotomodul)",
-    "98926b62d172899f025c696dbd766d0e86464bed6eeafbc0f2e19dfae358dac2": "Fotomodul & Visuelle Analyse (/v1/fotomodul)",
-    "c563c2e0a53dc86361597ca60fd19780c6f8dfd1b2377e11dd572a2f4fd5acbd": "Übungskorpus & Evaluation",
-    "d207b725e83e04e836a0c0590b2dcf4474f4d63242e960ede98f1fd8b3e80094": "Studie & Organisation",
-    "b9324b7742f1ed611f94717f31ddc643f7ef957de1b9fe4bf29d9290a086094f": "Studie & Gebärdensprache",
-    "0069bef26ac60f2fd5789713202bc0ddc901c87cdd1b0eea54bfdf1a158a0d84": "Studie & Gebärdensprache",
-    "5b6024be1b47c31ca3195e55b241535a2e541633717e03bd7fc888e298a61936": "Rekrutierung & Studie",
-    "1391e850173a4a0ea66c124031bc6f4edd32e05af79e574cbdaf61ee8be8adcc": "Prosodie & Analyse",
-    "37ac6e5186812ec695f9065b6c41789e45b4271800f6db83c23bdf8952ee7828": "Betreuung & Infrastruktur",
-    "2c0cf589c2e540a4e1a5e6ec8dc590ca67758250f1122f16994969ef1ed0d1a1": "Projektleitung",
+# Keyed by SHA-256("phonia-user-v2:" + lowercase_login); values store random 16-byte salt + 600k PBKDF2-HMAC-SHA256 verifier.
+# Copying any value from this table grants zero access because endpoints accept only random server-minted session tokens.
+USER_VERIFIERS: dict[str, dict[str, str]] = {
+    "6de4673424d0de29b9ad448cadc8efb0280b4ca3af2c91d97b930fcb5fca9e6d": {
+        "role": "Administrator",
+        "salt": "110ff93046395526eb064e803d16c47a",
+        "verifier": "29edbec0e5220774e6564ea1b7a986a598785576b8f063e3b2e866b8bd8c1c24",
+    },
+    "2c966b8488d155176d7080f2339e415c29f537d27227184ec2d72fb8f748ac06": {
+        "role": "Team-Vollzugriff",
+        "salt": "05e9af18331f56c4aaa23cf7bec9879e",
+        "verifier": "f7941ba671a9b2fd0b7cd90bf947ccdd8ad5c64b99e6f7c2ce6d2575fb41f540",
+    },
+    "fca5280bfed4ee28c8178ef23d534cb79db4f8c49c7ed1508b367487016a96f7": {
+        "role": "Frontend & Cloud-Architektur",
+        "salt": "8c93cb65bc07179457ab234bb9ef4a02",
+        "verifier": "7fe90c9a73bc24224aab337947f184645a740a856eb709f4a30b5e82fd4a6a94",
+    },
+    "2225dca30511b70ecb68a40a0ad5b16390232a9ab418934ca9869ef93421ccdb": {
+        "role": "Phonemerkennung & GOP (/v1/analyses)",
+        "salt": "b4c6dd66bbb7a6a00159b1ca4997f12e",
+        "verifier": "f31a961d00e908f68cc3e941c558b5f88c0f7dbb3db350ee3ffe244edf5ad029",
+    },
+    "e2cbaaf1ec1a436b3e9431fc270b8cb3c68427189ee41ce960fe07a84a51841a": {
+        "role": "Ballonfahrt & Prosodie (/v1/prosody)",
+        "salt": "85e618ecdde8b09913a133e79becf661",
+        "verifier": "40984dd85b338c0a57686c200f8ff9738665ec37c79fc2e989fdf04023b984c2",
+    },
+    "edda80e06f8217f0c3ef5599069322c54fd6d8b985e91379d322077b5142c091": {
+        "role": "Fotomodul & Mundkinematik (/v1/fotomodul)",
+        "salt": "566efb647cfff9ff5adb322a9d3dd6ca",
+        "verifier": "5afd530a4f8cf43319a29d1f4fa6df939a3f688ed9a7b347809d3a308e69a804",
+    },
+    "e4adae8c2d66612392ab965846cc0d717825ee4d7a4cde9294143d933a29f7ef": {
+        "role": "Fotomodul & Mundkinematik (/v1/fotomodul)",
+        "salt": "4b61cdb1dc03a05da8f3471a986723d2",
+        "verifier": "e4b6a59b69ebaddb8b327621dcec7cc093a9fa9b959de1d752828b942eb63411",
+    },
+    "db51c22241e483e6eda784b2f696599252e45d4ab6133e62a4a9819888ec3245": {
+        "role": "Fotomodul & Visuelle Analyse (/v1/fotomodul)",
+        "salt": "24139b13acf91eddb90cb10836915cce",
+        "verifier": "2157353c14acf06d4a701d1ac0966cf47f2109a82250071c544be762f49a1adc",
+    },
+    "84fa6033cfb7f4586746dd184790afde3f3073057cf2848dcde62e73282cb3c5": {
+        "role": "Übungskorpus & Evaluation",
+        "salt": "ce73983ee6a5ef7bac9eacc5323018f7",
+        "verifier": "ccf93675b2a9af88c27af0741a83b25ee142a816a086804f3535764cd0098df5",
+    },
+    "d14e813e8a4e1563344e15738eb0fe09d257e27534c96db23d9b56d6098bfa27": {
+        "role": "Studie & Organisation",
+        "salt": "1d13ff9269019dcc2bb6e0126658a2b0",
+        "verifier": "94afa3b374668433e502eb94a56f30872d615cb33ea1a51b1675bc43b80c2d8b",
+    },
+    "75ff0fd4a088a2e0ae0c88316f3e6b0809fd6cf9d85f971b54a456ab76ff1a9a": {
+        "role": "Studie & Gebärdensprache",
+        "salt": "6959d28f48d1ccfe88db3c9cc923b58e",
+        "verifier": "6b64143faef915fce443ecee8876d36fa33984267d3757a2930a08b6a5e0d7c6",
+    },
+    "827dd56382f4ebd9e7c91d9227d23877d7c88638986c8d34f23f76c662190c76": {
+        "role": "Studie & Gebärdensprache",
+        "salt": "edaaf6e3b0942f6e56542dbab15a4c2d",
+        "verifier": "d978fa4003f6c9154d9bc43789fc4286973510491c3debb067447e7ef70467be",
+    },
+    "faf0f9d58f093e58bd811e4caabb3c1d49c92be99cb66093105db0e5450dd9ab": {
+        "role": "Rekrutierung & Studie",
+        "salt": "22a29f7d3977732083c7feece9062fe7",
+        "verifier": "49709d9b3beb68e76571a03044a9f8ef04b5532b9850dd9bcd30b182fcf11d49",
+    },
+    "8814702ace8f7b9145ecfc9bff71e620808bfbedaea78e07e4e006c4abb4a0e8": {
+        "role": "Prosodie & Analyse",
+        "salt": "24a07ce855c9b15c328471bad700cb6d",
+        "verifier": "097973d0559d15e3b515b65a58494cd63698cfba2d97a71072bbf481f30c000d",
+    },
+    "b75797de09229a4854b405881dc8543cb5e083016dba7797206a1b39a8a4979b": {
+        "role": "Betreuung & Infrastruktur",
+        "salt": "ae9dcc949db4ed606f6895015660e4de",
+        "verifier": "ff364e746093abbbbb4615ecf377861fe1fa6886569ba26fc1d9f6effc02b76a",
+    },
+    "1691f70db12ba9dac5e5ff85e6c38c0ef1e42e8e350142444d137849055c37ea": {
+        "role": "Projektleitung",
+        "salt": "8a2c2c487ff5725b51c3765362c71b97",
+        "verifier": "51584a81fc100a0d09e9d7994b932f2ebc847d120c7db98f08a6371dd7de362b",
+    },
 }
 
-# Per-IP brute-force protection
-_failed_attempts: dict[str, list[float]] = {}
-
-# Ring buffer for live Hetzner Python server logs
+_failed_logins: dict[str, list[float]] = {}
 _SERVER_LOGS: collections.deque[dict[str, str]] = collections.deque(maxlen=180)
 
 
@@ -93,8 +159,7 @@ class _RingLogHandler(logging.Handler):
             log_server_event(record.levelname, record.name, self.format(record))
 
 
-_ring_handler = _RingLogHandler()
-logging.getLogger("uvicorn.error").addHandler(_ring_handler)
+logging.getLogger("uvicorn.error").addHandler(_RingLogHandler())
 
 
 def _resolve_data_dir() -> Path:
@@ -106,39 +171,40 @@ def _resolve_data_dir() -> Path:
         probe.unlink(missing_ok=True)
         return preferred
     except Exception:
-        fallback = Path(tempfile.gettempdir()) / "phonia_team_data"
+        fallback = Path(tempfile.gettempdir()) / "phonia_team_data_v2"
         fallback.mkdir(parents=True, exist_ok=True)
         return fallback
 
 
 DATA_DIR = _resolve_data_dir()
-UPLOADS_DIR = DATA_DIR / "uploads"
-OVERLAY_DIR = DATA_DIR / "workspace_overlay"
-REVISIONS_DIR = DATA_DIR / "revisions"
+UPLOADS_DIR = DATA_DIR / "uploads_v2"
+OVERLAY_DIR = DATA_DIR / "workspace_overlay_v2"
+REVISIONS_DIR = DATA_DIR / "revisions_v2"
 for _d in (UPLOADS_DIR, OVERLAY_DIR, REVISIONS_DIR):
     _d.mkdir(parents=True, exist_ok=True)
-STATE_FILE = DATA_DIR / "team_state.json"
+STATE_FILE = DATA_DIR / "team_state_v2.json"
+SESSIONS_FILE = DATA_DIR / "sessions_v2.json"
 
 INITIAL_ACTIVITY = [
     {
-        "timestamp": "2026-12-31T00:52:00Z",
+        "timestamp": "2026-12-31T20:30:00Z",
         "actor": "Server-System",
-        "area": "Hetzner Server-Studio",
-        "summary": "Vollständiger Browser-Arbeitsbereich auf dem deutschen Hetzner-Server aktiv: Frontend-Dateien (web/), Python-Backends (backend/integrations/), Live-Diffs, ZIP-Entpacker und Server-Logs direkt im Browser bearbeitbar.",
+        "area": "Sicherheit & Klarheit",
+        "summary": "PBKDF2-Server-Login (600k Iterationen + Sitzungs-Tokens), ehrliche Simulations-Kennzeichnung und sofortige Video-Löschung im Fotomodul aktiviert.",
         "revisionId": None,
     },
     {
         "timestamp": "2026-12-30T23:50:00Z",
         "actor": "Frontend & Cloud-Architektur",
         "area": "Fotomodul",
-        "summary": "Fotomodul (web/fotomodul.html + backend/integrations/mouth_fotomodul/router.py) für Video-Upload, Ergebnisvideo und Ampelfeedback eingerichtet.",
+        "summary": "Fotomodul (web/fotomodul.html + POST /v1/fotomodul inkl. Übung Kasse – Gasse) für Video-Upload und Ampelfeedback vorbereitet.",
         "revisionId": None,
     },
     {
         "timestamp": "2026-12-30T22:15:00Z",
         "actor": "Frontend & Cloud-Architektur",
         "area": "5 Dorf-Übungen",
-        "summary": "5 offizielle Dorf-Übungen umgesetzt (1. Mühlrad, 2. Brücke bauen, 3. Ballonfahrt, 4. Hüpfpfad, 5. Satz-Puzzle). Lesebuch entfernt.",
+        "summary": "Alle 5 offiziellen Dorf-Übungen umgesetzt (1. Mühlrad, 2. Brücke bauen, 3. Ballonfahrt, 4. Hüpfpfad, 5. Satz-Puzzle). Lesebuch entfernt.",
         "revisionId": None,
     },
 ]
@@ -180,6 +246,38 @@ def _save_state(st: dict[str, Any]) -> None:
     os.environ["PHONIA_FOTOMODUL_URL"] = str((mods.get("mouth_fotomodul") or {}).get("url") or "").strip()
 
 
+def _load_sessions() -> dict[str, dict[str, Any]]:
+    if not SESSIONS_FILE.is_file():
+        return {}
+    try:
+        raw = json.loads(SESSIONS_FILE.read_text(encoding="utf-8"))
+        now = time.time()
+        return {k: v for k, v in raw.items() if isinstance(v, dict) and float(v.get("expires", 0)) > now}
+    except Exception:
+        return {}
+
+
+def _save_sessions(sess: dict[str, dict[str, Any]]) -> None:
+    SESSIONS_FILE.write_text(json.dumps(sess, ensure_ascii=False), encoding="utf-8")
+    try:
+        os.chmod(SESSIONS_FILE, 0o600)
+    except Exception:
+        pass
+
+
+def get_public_runtime_config() -> dict[str, Any]:
+    """Safe, read-only public configuration for Dorf exercises (zero URLs, zero logs, zero file names)."""
+    with _state_lock:
+        st = _load_state()
+    mods = (st.get("endpointsPatch") or {}).get("modules") or {}
+    return {
+        "status": "ok",
+        "showFotomodul": bool((mods.get("mouth_fotomodul") or {}).get("showInVillage", True)),
+        "prosodyMode": str((mods.get("prosody_ballon") or {}).get("mode") or "browser_live"),
+        "configPatch": st.get("configPatch") or {},
+    }
+
+
 def _deep_merge(dst: dict[str, Any], src: dict[str, Any]) -> dict[str, Any]:
     for k, v in src.items():
         if isinstance(v, dict) and isinstance(dst.get(k), dict):
@@ -200,19 +298,71 @@ def _client_ip(req: Request) -> str:
     return (req.client.host if req.client else "unknown") or "unknown"
 
 
-def _require_role(req: Request, token: str | None) -> str:
+def _require_session(token: str | None) -> tuple[str, str]:
+    tok = (token or "").strip()
+    if len(tok) < 32:
+        raise HTTPException(status_code=401, detail="Anmeldung erforderlich.")
+    with _session_lock:
+        sessions = _load_sessions()
+        entry = sessions.get(tok)
+    if not entry:
+        raise HTTPException(status_code=401, detail="Sitzung abgelaufen oder ungültig. Bitte neu anmelden.")
+    return str(entry["loginName"]), str(entry["role"])
+
+
+@router.post("/login")
+async def team_login(req: Request) -> dict[str, Any]:
     ip = _client_ip(req)
     now = time.time()
-    recent = [t for t in _failed_attempts.get(ip, []) if now - t < 600]
-    if len(recent) >= 12:
-        raise HTTPException(status_code=429, detail="Zu viele Fehlversuche. Bitte 10 Minuten warten.")
-    t = (token or "").strip().lower()
-    role = ALLOWED_USER_HASHES.get(t)
-    if not role:
+    recent = [t for t in _failed_logins.get(ip, []) if now - t < 900]
+    if len(recent) >= 6:
+        raise HTTPException(status_code=429, detail="Zu viele Anmeldeversuche. Bitte 15 Minuten warten.")
+
+    body = await req.json()
+    username = re.sub(r"[^a-z0-9_-]", "", str(body.get("username") or "").strip().lower())
+    password = str(body.get("password") or "").strip()
+
+    u_hash = hashlib.sha256(("phonia-user-v2:" + username).encode("utf-8")).hexdigest()
+    record = USER_VERIFIERS.get(u_hash)
+
+    # Always run 600k PBKDF2 even on unknown username to prevent timing enumeration
+    salt_bytes = bytes.fromhex(record["salt"]) if record else b"\x00" * 16
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt_bytes, PBKDF2_ITERATIONS)
+    expected = record["verifier"] if record else ("ff" * 32)
+
+    if not record or not hmac.compare_digest(dk.hex(), expected):
         recent.append(now)
-        _failed_attempts[ip] = recent
-        raise HTTPException(status_code=401, detail="Ungültige Team-Sitzung. Bitte neu anmelden.")
-    return role
+        _failed_logins[ip] = recent
+        raise HTTPException(status_code=401, detail="Benutzername oder Passwort stimmt nicht.")
+
+    session_token = secrets.token_urlsafe(32)
+    with _session_lock:
+        sessions = _load_sessions()
+        sessions[session_token] = {
+            "loginName": username,
+            "role": record["role"],
+            "expires": now + SESSION_TTL_SECONDS,
+        }
+        _save_sessions(sessions)
+
+    return {
+        "status": "ok",
+        "token": session_token,
+        "loginName": username,
+        "role": record["role"],
+    }
+
+
+@router.post("/logout")
+def team_logout(x_phonia_token: str | None = Header(default=None)) -> dict[str, Any]:
+    tok = (x_phonia_token or "").strip()
+    if tok:
+        with _session_lock:
+            sessions = _load_sessions()
+            if tok in sessions:
+                del sessions[tok]
+                _save_sessions(sessions)
+    return {"status": "ok"}
 
 
 def _validate_workspace_path(rel_path: str, for_write: bool = False) -> tuple[str, Path]:
@@ -242,7 +392,6 @@ def _hot_reload_if_python(norm_rel: str) -> str | None:
             importlib.reload(sys.modules[mod_name])
         else:
             importlib.import_module(mod_name)
-        # If a submodule inside an integration folder changed, also reload that folder's router
         if len(parts) >= 3:
             router_mod = f"backend.integrations.{parts[2]}.router"
             if router_mod != mod_name and router_mod in sys.modules:
@@ -272,17 +421,18 @@ def restore_overlay_on_boot() -> None:
                 if rel.endswith(".py"):
                     _hot_reload_if_python(rel)
     if restored:
-        log_server_event("INFO", "boot", f"{restored} gespeicherte Team-Dateien aus /app/data wiederhergestellt.")
+        log_server_event("INFO", "boot", f"{restored} gespeicherte Team-Dateien wiederhergestellt.")
 
 
 with _state_lock:
     _save_state(_load_state())
 restore_overlay_on_boot()
-log_server_event("INFO", "server", "PHONIA Hetzner Server-Studio bereit.")
+log_server_event("INFO", "server", "PHONIA Hetzner Server-Studio v9.0 bereit.")
 
 
 @router.get("/state")
-def get_team_state() -> dict[str, Any]:
+def get_team_state(x_phonia_token: str | None = Header(default=None)) -> dict[str, Any]:
+    _require_session(x_phonia_token)
     with _state_lock:
         st = _load_state()
     disk = shutil.disk_usage(str(DATA_DIR))
@@ -292,14 +442,14 @@ def get_team_state() -> dict[str, Any]:
             "python": sys.version.split()[0],
             "ffmpeg": bool(shutil.which("ffmpeg")),
             "diskFreeGb": round(disk.free / (1024**3), 1),
-            "dataDir": str(DATA_DIR),
         },
         **st,
     }
 
 
 @router.get("/files")
-def list_Editable_files() -> dict[str, Any]:
+def list_editable_files(x_phonia_token: str | None = Header(default=None)) -> dict[str, Any]:
+    _require_session(x_phonia_token)
     items: list[dict[str, Any]] = []
     for base_dir, group_label in ((INTEGRATIONS_DIR, "Backend (Python-Modelle)"), (WEB_DIR, "Frontend (Dorf-GUI)")):
         if not base_dir.is_dir():
@@ -326,7 +476,8 @@ def list_Editable_files() -> dict[str, Any]:
 
 
 @router.get("/files/read")
-def read_workspace_file(path: str = Query(...)) -> dict[str, Any]:
+def read_workspace_file(path: str = Query(...), x_phonia_token: str | None = Header(default=None)) -> dict[str, Any]:
+    _require_session(x_phonia_token)
     norm, full = _validate_workspace_path(path, for_write=False)
     if not full.is_file():
         raise HTTPException(status_code=404, detail=f"Datei nicht gefunden: {norm}")
@@ -340,9 +491,8 @@ def read_workspace_file(path: str = Query(...)) -> dict[str, Any]:
 async def write_workspace_file(
     req: Request,
     x_phonia_token: str | None = Header(default=None),
-    x_phonia_actor: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    role = _require_role(req, x_phonia_token)
+    login_name, role = _require_session(x_phonia_token)
     body = await req.json()
     raw_path = str(body.get("path") or "")
     new_content = str(body.get("content") if body.get("content") is not None else "")
@@ -352,7 +502,6 @@ async def write_workspace_file(
     if full.suffix.lower() not in EDITABLE_TEXT_EXTS:
         raise HTTPException(status_code=400, detail="Nur Text-/Code-Dateien (.html, .js, .css, .json, .py, .md) sind hier editierbar.")
 
-    # Pre-save syntax guards so typos never break the running server!
     if full.suffix.lower() == ".json":
         try:
             json.loads(new_content)
@@ -387,7 +536,7 @@ async def write_workspace_file(
 
     reload_msg = _hot_reload_if_python(norm)
 
-    actor_label = f"{x_phonia_actor.strip().lower()} ({role})" if (x_phonia_actor and x_phonia_actor.strip()) else role
+    actor_label = f"{login_name} ({role})"
     rev_id = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:6]
     rev_payload = {
         "revisionId": rev_id,
@@ -429,7 +578,8 @@ async def write_workspace_file(
 
 
 @router.get("/revisions/{rev_id}")
-def get_revision_diff(rev_id: str) -> dict[str, Any]:
+def get_revision_diff(rev_id: str, x_phonia_token: str | None = Header(default=None)) -> dict[str, Any]:
+    _require_session(x_phonia_token)
     safe = re.sub(r"[^A-Za-z0-9_-]", "", rev_id)
     p = REVISIONS_DIR / f"{safe}.json"
     if not p.is_file():
@@ -448,11 +598,9 @@ def get_revision_diff(rev_id: str) -> dict[str, Any]:
 @router.post("/revisions/{rev_id}/revert")
 def revert_revision(
     rev_id: str,
-    req: Request,
     x_phonia_token: str | None = Header(default=None),
-    x_phonia_actor: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    role = _require_role(req, x_phonia_token)
+    login_name, role = _require_session(x_phonia_token)
     safe = re.sub(r"[^A-Za-z0-9_-]", "", rev_id)
     p = REVISIONS_DIR / f"{safe}.json"
     if not p.is_file():
@@ -466,7 +614,7 @@ def revert_revision(
     overlay_target.write_text(prev, encoding="utf-8", newline="\n")
     _hot_reload_if_python(norm)
 
-    actor_label = f"{x_phonia_actor.strip().lower()} ({role})" if (x_phonia_actor and x_phonia_actor.strip()) else role
+    actor_label = f"{login_name} ({role})"
     with _state_lock:
         st = _load_state()
         st.setdefault("activityLog", []).insert(
@@ -487,11 +635,10 @@ def revert_revision(
 async def update_shared_config(
     req: Request,
     x_phonia_token: str | None = Header(default=None),
-    x_phonia_actor: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    role = _require_role(req, x_phonia_token)
+    login_name, role = _require_session(x_phonia_token)
     body = await req.json()
-    actor_label = f"{x_phonia_actor.strip().lower()} ({role})" if (x_phonia_actor and x_phonia_actor.strip()) else role
+    actor_label = f"{login_name} ({role})"
     summary = str(body.get("summary") or "Gemeinsame Konfiguration aktualisiert.").strip()[:240]
     area = str(body.get("area") or "Konfiguration").strip()[:60]
 
@@ -518,15 +665,14 @@ async def update_shared_config(
 async def post_team_note(
     req: Request,
     x_phonia_token: str | None = Header(default=None),
-    x_phonia_actor: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    role = _require_role(req, x_phonia_token)
+    login_name, role = _require_session(x_phonia_token)
     body = await req.json()
     text = str(body.get("summary") or "").strip()[:320]
     area = str(body.get("area") or "Team-Update").strip()[:60]
     if not text:
         raise HTTPException(status_code=400, detail="Bitte eine kurze Notiz eingeben.")
-    actor_label = f"{x_phonia_actor.strip().lower()} ({role})" if (x_phonia_actor and x_phonia_actor.strip()) else role
+    actor_label = f"{login_name} ({role})"
 
     with _state_lock:
         st = _load_state()
@@ -551,15 +697,13 @@ ALLOWED_TARGET_DIRS = {
 
 @router.post("/upload")
 async def upload_module_artifact(
-    req: Request,
     file: UploadFile = File(...),
     targetDir: str = Form("uploads"),
     unpackZip: str = Form("false"),
     note: str = Form(""),
     x_phonia_token: str | None = Header(default=None),
-    x_phonia_actor: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    role = _require_role(req, x_phonia_token)
+    login_name, role = _require_session(x_phonia_token)
     raw = await file.read()
     if len(raw) > 120 * 1024 * 1024:
         raise HTTPException(status_code=413, detail="Datei zu groß (max. 120 MB).")
@@ -572,7 +716,7 @@ async def upload_module_artifact(
     stored_name = f"{ts_slug}_{clean_orig}"
     (UPLOADS_DIR / stored_name).write_bytes(raw)
 
-    actor_label = f"{x_phonia_actor.strip().lower()} ({role})" if (x_phonia_actor and x_phonia_actor.strip()) else role
+    actor_label = f"{login_name} ({role})"
     size_kb = round(len(raw) / 1024.0, 1)
     unpacked_count = 0
     deployed_into = None
@@ -667,7 +811,12 @@ async def upload_module_artifact(
 
 
 @router.get("/uploads/{filename}")
-def download_uploaded_artifact(filename: str):
+def download_uploaded_artifact(
+    filename: str,
+    token: str = Query(""),
+    x_phonia_token: str | None = Header(default=None),
+):
+    _require_session(x_phonia_token or token)
     safe = Path(filename).name
     target = UPLOADS_DIR / safe
     if not target.is_file():
@@ -676,24 +825,26 @@ def download_uploaded_artifact(filename: str):
 
 
 @router.get("/logs")
-def get_server_logs(req: Request, x_phonia_token: str | None = Header(default=None)) -> dict[str, Any]:
-    _require_role(req, x_phonia_token)
+def get_server_logs(x_phonia_token: str | None = Header(default=None)) -> dict[str, Any]:
+    _require_session(x_phonia_token)
     return {"status": "ok", "logs": list(_SERVER_LOGS)}
 
 
 @router.get("/export.zip")
-def export_workspace_backup(req: Request, token: str = Query("")) -> StreamingResponse:
-    _require_role(req, token)
+def export_workspace_backup(
+    token: str = Query(""),
+    x_phonia_token: str | None = Header(default=None),
+) -> StreamingResponse:
+    _require_session(x_phonia_token or token)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
         if STATE_FILE.is_file():
-            zf.write(STATE_FILE, "team_state.json")
+            zf.write(STATE_FILE, "team_state_v2.json")
         for base_dir in (INTEGRATIONS_DIR, WEB_DIR):
             if not base_dir.is_dir():
                 continue
             for p in base_dir.rglob("*"):
                 if p.is_file() and "vendor" not in p.parts and "__pycache__" not in p.parts:
-                    # Skip large static media in quick code backup unless inside overlay
                     rel = p.relative_to(ROOT_DIR).as_posix()
                     if p.suffix.lower() in EDITABLE_TEXT_EXTS or (OVERLAY_DIR / rel).is_file():
                         zf.write(p, rel)

@@ -258,13 +258,14 @@ async function stopAndEvaluateWord() {
     return;
   }
 
+  const simTag = res.mode === 'simulation' ? ' · Simulation' : '';
   const lvl = scoreToLevel(res.score, cfg);
   const maxTries = cfg.maxAttempts || 3;
 
   if (lvl === 'sehr_gut' || lvl === 'gut') {
     emitAttemptResult({ exerciseId: 'huepfpfad', itemId: w.id, attempt: HP.attempt, level: lvl, score: res.score, skipped: false });
     HP.outcomes.push({ word: w, status: lvl });
-    await hopToNextStone(lvl === 'sehr_gut' ? 'Sehr gut ausgesprochen!' : 'Gut ausgesprochen!');
+    await hopToNextStone((lvl === 'sehr_gut' ? 'Sehr gut ausgesprochen!' : 'Gut ausgesprochen!') + simTag, false, simTag);
     return;
   }
 
@@ -279,17 +280,17 @@ async function stopAndEvaluateWord() {
     }
     HP.attempt += 1;
     const oneHint = res.hint?.text || w.hint;
-    renderWordCard(lvl === 'fast' ? 'Fast geschafft' : 'Noch ein Versuch', oneHint, 'think');
+    renderWordCard((lvl === 'fast' ? 'Fast geschafft' : 'Noch ein Versuch') + simTag, oneHint, 'think');
     return;
   }
 
   // Attempt 3 with fast or nochmal -> hop forward anyway, counted honestly as "üben wir noch" (skipped: true) [FEST]
   emitAttemptResult({ exerciseId: 'huepfpfad', itemId: w.id, attempt: HP.attempt, level: lvl, score: res.score, skipped: true });
   HP.outcomes.push({ word: w, status: 'offen' });
-  await hopToNextStone('Weiter geht’s. Das Wort üben wir später noch mal.', true);
+  await hopToNextStone('Weiter geht’s. Das Wort üben wir später noch mal.', true, simTag);
 }
 
-async function hopToNextStone(feedbackMsg, wasSkipped = false) {
+async function hopToNextStone(feedbackMsg, wasSkipped = false, simTag = '') {
   const fromPos = STONES[HP.idx] || STONES[0];
   const toPos = STONES[HP.idx + 1] || STONES[STONES.length - 1];
   drawSteppingStones();
@@ -312,7 +313,7 @@ async function hopToNextStone(feedbackMsg, wasSkipped = false) {
     HP.idx += 1;
     HP.attempt = 1;
     drawSteppingStones();
-    renderWordCard(wasSkipped ? 'Nächstes Wort' : 'Sprung geschafft!', feedbackMsg, 'ok');
+    renderWordCard((wasSkipped ? 'Nächstes Wort' : 'Sprung geschafft!') + simTag, feedbackMsg, 'ok');
   } else {
     showRoundSummary();
   }

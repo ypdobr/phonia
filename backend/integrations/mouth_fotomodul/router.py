@@ -1,10 +1,10 @@
 """Isolated Integration Module 3: Fotomodul (`POST /v1/fotomodul`).
 
 Pipeline:
-  Video-Upload (MP4/MOV/WebM + known `targetText`)
-    -> Audio extraction via ffmpeg (Forced Alignment + Phoneme timing)
-    -> Video analysis (Face Landmarks -> Mouth kinematics Soll-Ist comparison)
-    -> Output: Synchronized result video URL (`/v1/fotomodul/videos/{id}`) + Ampelfeedback (`gruen` | `gelb` | `rot`).
+  Video-Upload (MP4/MOV/WebM + `targetText` + `exerciseId`)
+    -> Transient audio extraction via ffmpeg (16 kHz mono WAV)
+    -> Drop-in hook `custom_mouth_pipeline(...)` (e.g. SpeechAPI_v2 Forced Alignment + Face Landmarks)
+    -> Raw uploaded video is deleted immediately after processing (zero permanent storage of user videos).
 """
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import uuid
 from pathlib import Path
 from typing import Any
@@ -25,28 +26,44 @@ from fastapi.responses import FileResponse
 from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(tags=["mouth_fotomodul"])
-VIDEO_STORE = Path(tempfile.gettempdir()) / "phonia_fotomodul_videos"
+VIDEO_STORE = Path(tempfile.gettempdir()) / "phonia_fotomodul_annotated"
 VIDEO_STORE.mkdir(parents=True, exist_ok=True)
 
 
-def custom_mouth_pipeline(video_path: Path, wav_path: Path | None, target_text: str) -> dict[str, Any] | None:
-    """DROP-IN HOOK FOR FORCED ALIGNMENT + FACE LANDMARKS PIPELINE:
-    - `video_path`: uploaded MP4/MOV/WebM file on disk
-    - `wav_path`: extracted 16 kHz mono WAV file (if ffmpeg succeeded)
-    - `target_text`: known prompt spoken in the video
+def custom_mouth_pipeline(
+    video_path: Path,
+    wav_path: Path | None,
+    target_text: str,
+    exercise_id: str = "",
+) -> dict[str, Any] | None:
+    """DROP-IN HOOK FOR FORCED ALIGNMENT + FACE LANDMARKS PIPELINE (e.g. SpeechAPI_v2):
+    - `video_path`: transient uploaded MP4/MOV/WebM file (auto-deleted right after this function returns)
+    - `wav_path`: extracted 16 kHz mono WAV file
+    - `target_text`: spoken exercise text (e.g. "Kasse – Gasse")
+    - `exercise_id`: exercise identifier (e.g. "kasse_gasse")
 
-    To return an annotated result video (e.g. rendered with OpenCV/MediaPipe landmarks + Ampel overlay),
-    write the MP4 into `VIDEO_STORE / f"{out_id}.mp4"` and return:
+    If your pipeline renders an annotated landmark video, write it to `VIDEO_STORE / f"{out_id}.mp4"` and return:
     `{
         "mode": "live_pipeline",
         "resultVideoUrl": f"/v1/fotomodul/videos/{out_id}.mp4",
         "targetText": target_text,
+        "exerciseId": exercise_id,
         "summary": "...",
-        "segments": [{"startSec": 0.0, "endSec": 0.8, "word": "Tür", "phoneme": "yː", "status": "gruen", "mouthHint": "..."}]
+        "segments": [{"startSec": 0.0, "endSec": 0.8, "word": "Kasse", "phoneme": "s", "status": "gruen", "mouthHint": "..."}]
     }`
-    Return `None` to use the built-in audio-aligned preview below.
+    Return `None` to use the built-in transient simulation preview below.
     """
     return None
+
+
+def _purge_expired_annotated_videos(max_age_sec: int = 300) -> None:
+    now = time.time()
+    for f in VIDEO_STORE.glob("*.*"):
+        try:
+            if now - f.stat().st_mtime > max_age_sec:
+                f.unlink(missing_ok=True)
+        except Exception:
+            pass
 
 
 def _extract_wav_16k(video_path: Path) -> Path | None:
@@ -58,22 +75,17 @@ def _extract_wav_16k(video_path: Path) -> Path | None:
     return wav_out if (res.returncode == 0 and wav_out.is_file()) else None
 
 
-def _process_video_sync(raw_bytes: bytes, orig_name: str, target_text: str) -> dict[str, Any]:
+def _process_video_sync(raw_bytes: bytes, orig_name: str, target_text: str, exercise_id: str) -> dict[str, Any]:
+    _purge_expired_annotated_videos()
     ext = Path(orig_name).suffix.lower() or ".mp4"
     if ext not in (".mp4", ".mov", ".webm", ".m4v"):
         ext = ".mp4"
-    vid_id = uuid.uuid4().hex[:12]
-    saved_video = VIDEO_STORE / f"{vid_id}{ext}"
-    saved_video.write_bytes(raw_bytes)
+    tmp_video = Path(tempfile.gettempdir()) / f"phonia_raw_{uuid.uuid4().hex}{ext}"
+    tmp_video.write_bytes(raw_bytes)
+    wav_path = _extract_wav_16k(tmp_video)
 
-    # Keep only the 30 most recent temporary uploads so disk usage stays bounded
-    existing = sorted(VIDEO_STORE.glob("*.*"), key=lambda p: p.stat().st_mtime, reverse=True)
-    for old_file in existing[30:]:
-        old_file.unlink(missing_ok=True)
-
-    wav_path = _extract_wav_16k(saved_video)
     try:
-        custom_res = custom_mouth_pipeline(saved_video, wav_path, target_text)
+        custom_res = custom_mouth_pipeline(tmp_video, wav_path, target_text, exercise_id)
         if custom_res is not None:
             return custom_res
 
@@ -96,64 +108,70 @@ def _process_video_sync(raw_bytes: bytes, orig_name: str, target_text: str) -> d
             except Exception:
                 pass
 
-        words = [w for w in re.split(r"\s+", target_text.strip()) if w and w not in ("–", "-")] or ["Tür", "Tier"]
+        words = [w for w in re.split(r"\s+", target_text.strip()) if w and w not in ("–", "-")] or ["Kasse", "Gasse"]
         span = max(0.4, offset_s - onset_s)
         step = span / len(words)
         segments = []
         for idx, raw_w in enumerate(words):
             clean = raw_w.strip(".,!?")
             has_round = bool(re.search(r"[üöäÜÖÄ]|sch|Sch", clean))
-            status = "gelb" if (has_round and idx == len(words) - 1) else "gruen"
-            segments.append({
-                "startSec": round(onset_s + idx * step, 2),
-                "endSec": round(onset_s + (idx + 1) * step, 2),
-                "word": clean,
-                "phoneme": "yː / øː" if has_round else "a / eː",
-                "status": status,
-                "mouthHint": (
-                    "Mundöffnung zeitlich synchron erkannt."
-                    if status == "gruen"
-                    else f"Bei „{clean}“ Lippenrundung noch etwas deutlicher nach vorn formen."
-                ),
-            })
+            status = "gelb" if idx == len(words) - 1 else "gruen"
+            segments.append(
+                {
+                    "startSec": round(onset_s + idx * step, 2),
+                    "endSec": round(onset_s + (idx + 1) * step, 2),
+                    "word": clean,
+                    "phoneme": "yː / øː" if has_round else ("s" if "ss" in clean.lower() else "a / eː"),
+                    "status": status,
+                    "mouthHint": (
+                        "Simulation: Zeitabschnitt aus Audiospur bestimmt (Farben sind Testdaten bis Mundkinematik-Dienst verbunden ist)."
+                        if status == "gruen"
+                        else f"Simulation bei „{clean}“: Beispiel-Hinweis (Farben sind Testdaten)."
+                    ),
+                }
+            )
 
         return {
-            "mode": "backend_preview",
-            "resultVideoUrl": f"/v1/fotomodul/videos/{saved_video.name}",
+            "mode": "simulation",
+            "resultVideoUrl": None,
             "targetText": target_text,
-            "summary": "Audio-Zeitgrenzen extrahiert. Eigene Face-Landmarks-Pipeline in backend/integrations/mouth_fotomodul/router.py einklinkbar.",
+            "exerciseId": exercise_id,
+            "summary": "Simulation aktiv (hochgeladenes Video wurde nach der Zeitgrenzen-Extraktion sofort vom Server gelöscht).",
             "segments": segments,
         }
     finally:
+        tmp_video.unlink(missing_ok=True)
         if wav_path:
             wav_path.unlink(missing_ok=True)
 
 
 @router.get("/v1/fotomodul/videos/{filename}")
 def get_result_video(filename: str):
+    _purge_expired_annotated_videos()
     safe_name = Path(filename).name
     target = VIDEO_STORE / safe_name
     if not target.is_file():
-        raise HTTPException(status_code=404, detail="Video nicht gefunden.")
+        raise HTTPException(status_code=404, detail="Ergebnisvideo nicht gefunden oder bereits gelöscht.")
     return FileResponse(str(target))
 
 
 @router.post("/v1/fotomodul")
 async def post_v1_fotomodul(
     video: UploadFile = File(...),
-    targetText: str = Form("Tür – Tier"),
+    targetText: str = Form("Kasse – Gasse"),
+    exerciseId: str = Form("kasse_gasse"),
 ) -> dict[str, Any]:
     raw_bytes = await video.read()
     proxy_url = (os.environ.get("PHONIA_FOTOMODUL_URL") or "").strip()
     if proxy_url:
         target = proxy_url if proxy_url.endswith("/v1/fotomodul") else proxy_url.rstrip("/") + "/v1/fotomodul"
-        async with httpx.AsyncClient(timeout=30.0) as client:
+        async with httpx.AsyncClient(timeout=35.0) as client:
             resp = await client.post(
                 target,
-                data={"targetText": targetText},
+                data={"targetText": targetText, "exerciseId": exerciseId},
                 files={"video": (video.filename or "aufnahme.mp4", raw_bytes, video.content_type or "video/mp4")},
             )
             resp.raise_for_status()
             return resp.json()
 
-    return await run_in_threadpool(_process_video_sync, raw_bytes, video.filename or "aufnahme.mp4", targetText)
+    return await run_in_threadpool(_process_video_sync, raw_bytes, video.filename or "aufnahme.mp4", targetText, exerciseId)

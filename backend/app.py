@@ -25,7 +25,7 @@ from fastapi.staticfiles import StaticFiles
 from backend.integrations.mouth_fotomodul.router import router as fotomodul_router
 from backend.integrations.phoneme_analyses.router import phoneme_status, router as phoneme_router
 from backend.integrations.prosody_ballon.router import prosody_status, router as prosody_router
-from backend.team_hub import log_server_event, router as team_router
+from backend.team_hub import get_public_runtime_config, log_server_event, router as team_router
 
 for ext, mime in (
     (".js", "text/javascript"),
@@ -41,7 +41,7 @@ for ext, mime in (
 ROOT_DIR = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT_DIR / "web"
 
-app = FastAPI(title="PHONIA Hetzner Server & Team-Studio", version="8.2")
+app = FastAPI(title="PHONIA Hetzner Server & Team-Studio", version="9.0")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -84,12 +84,17 @@ def tls_check(domain: str = "") -> dict:
     raise HTTPException(status_code=403, detail="Unauthorized domain")
 
 
+@app.get("/api/public-config")
+def public_runtime_config() -> dict:
+    return get_public_runtime_config()
+
+
 @app.get("/api/health")
 @app.get("/api/v1/health")
 def health() -> dict:
     return {
         "status": "ok",
-        "version": "8.2",
+        "version": "9.0",
         "web_mounted": WEB_DIR.is_dir(),
         "modules": {
             "phoneme_analyses": phoneme_status(),

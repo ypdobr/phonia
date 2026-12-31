@@ -1,7 +1,7 @@
 # PHONIA · Fünf Sprechübungen im Dorf
 
-Live ausprobieren: https://phonia.167-233-124-251.sslip.io/
-Ohne Mikrofon (mit Beispielstimme): https://phonia.167-233-124-251.sslip.io/?demo
+Live ausprobieren: https://phonia.a7e97cfb.nip.io/
+Ohne Mikrofon (mit Beispielstimme): https://phonia.a7e97cfb.nip.io/?demo
 
 PHONIA macht sichtbar, was die eigene Stimme gerade tut. Im Dorf stehen fünf Sprechübungen in drei Schwierigkeitsstufen bereit:
 

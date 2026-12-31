@@ -1,6 +1,6 @@
-// PHONIA Hetzner Server-Studio & Team-Portal
-// Full browser access to Frontend (web/), Python Backend (backend/integrations/), Diffs/Revert, Uploads/ZIPs, Thresholds, and Live Server Logs.
-// Zero emojis, zero plaintext personal names in source (salted SHA-256 verification).
+// PHONIA Hetzner Server-Studio & Team-Portal (v9.0)
+// Authenticates strictly via server-side PBKDF2-HMAC-SHA256 (`POST /api/team/login`) -> ephemeral 256-bit session token.
+// Zero password hashes or secrets exist in client JavaScript.
 import {
   loadPhoniaConfig,
   loadEndpoints,
@@ -11,52 +11,15 @@ import {
   resetConfigOverride
 } from './phonia_core.js';
 
-const USER_HASHES = {
-  'dda80494ed332919092d3098b262cb55e476edb3f42ae6c6a06e40c796510d25': { role: 'Administrator' },
-  '114f5db0428d065648d3a37fb96b0eb04f2dbe13890d3f06590f57b012219099': { role: 'Team-Vollzugriff' },
-  'b889c3fd798d89f2df6c3647525215e4904197b1e5dc25bf80a911da38eaddb0': { role: 'Frontend & Cloud-Architektur' },
-  'f68079c48220d3c3d117d3834d3994bdb42545a6d2ac0cd724dd78af7d6a88a0': { role: 'Phonemerkennung & GOP (/v1/analyses)' },
-  '559747940e06e72cda4c1936dc2c67135f8732e207a55a840e51c545bd1eb036': { role: 'Ballonfahrt & Prosodie (/v1/prosody)' },
-  '6c8396521651c8d96ccd4e4c5acbd8af378fcd2008cd817a2dd158f0526a8b4b': { role: 'Fotomodul & Mundkinematik (/v1/fotomodul)' },
-  '93a48fa4b035642ef9776878b5274012d2a4b2c765fbbcb04f29a50230b100f6': { role: 'Fotomodul & Mundkinematik (/v1/fotomodul)' },
-  '98926b62d172899f025c696dbd766d0e86464bed6eeafbc0f2e19dfae358dac2': { role: 'Fotomodul & Visuelle Analyse (/v1/fotomodul)' },
-  'c563c2e0a53dc86361597ca60fd19780c6f8dfd1b2377e11dd572a2f4fd5acbd': { role: 'Übungskorpus & Evaluation' },
-  'd207b725e83e04e836a0c0590b2dcf4474f4d63242e960ede98f1fd8b3e80094': { role: 'Studie & Organisation' },
-  'b9324b7742f1ed611f94717f31ddc643f7ef957de1b9fe4bf29d9290a086094f': { role: 'Studie & Gebärdensprache' },
-  '0069bef26ac60f2fd5789713202bc0ddc901c87cdd1b0eea54bfdf1a158a0d84': { role: 'Studie & Gebärdensprache' },
-  '5b6024be1b47c31ca3195e55b241535a2e541633717e03bd7fc888e298a61936': { role: 'Rekrutierung & Studie' },
-  '1391e850173a4a0ea66c124031bc6f4edd32e05af79e574cbdaf61ee8be8adcc': { role: 'Prosodie & Analyse' },
-  '37ac6e5186812ec695f9065b6c41789e45b4271800f6db83c23bdf8952ee7828': { role: 'Betreuung & Infrastruktur' },
-  '2c0cf589c2e540a4e1a5e6ec8dc590ca67758250f1122f16994969ef1ed0d1a1': { role: 'Projektleitung' }
-};
-
 const root = document.getElementById('admin-root');
-const SESSION_KEY = 'phonia.team.session.v3';
+const SESSION_KEY = 'phonia.team.session.v9';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-
-async function sha256(str) {
-  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
-  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
-}
 
 async function resolveApiBase() {
   const isStatic = !location.hostname || location.hostname.endsWith('.github.io') || location.protocol === 'file:';
   if (!isStatic) return location.origin.replace(/\/+$/, '');
   const ep = await loadEndpoints();
   return (ep.backendBaseUrl || '').trim().replace(/\/+$/, '');
-}
-
-async function fetchServerState() {
-  const base = await resolveApiBase();
-  if (!base) return { online: false, base: '', activityLog: [], uploads: [], endpointsPatch: {}, serverInfo: {} };
-  try {
-    const r = await fetch(`${base}/api/team/state`);
-    if (!r.ok) throw new Error('HTTP ' + r.status);
-    const data = await r.json();
-    return { online: true, base, ...data };
-  } catch {
-    return { online: false, base, activityLog: [], uploads: [], endpointsPatch: {}, serverInfo: {} };
-  }
 }
 
 function fmtTime(iso) {
@@ -76,20 +39,20 @@ function renderLogin(err = '') {
           <span class="wp-tag own">PHONIA · Deutscher Cloud-Server</span>
           <h1 style="font:650 29px/1.12 Fraunces,serif;margin:10px 0 6px">Server-Studio Login</h1>
           <p style="font:700 13.8px/1.42 Nunito,sans-serif;color:#6c5238;margin:0">
-            Direkter Vollzugriff im Browser auf Frontend (<code>web/</code>), Python-Backends (<code>backend/integrations/</code>), ZIP-Uploads, Schwellenwerte und das gemeinsame Änderungsprotokoll.
+            Geschützter Team-Zugang auf Frontend (<code>web/</code>), Python-Backends (<code>backend/integrations/</code>), ZIP-Uploads, Schwellenwerte und das gemeinsame Änderungsprotokoll.
           </p>
         </div>
         <form id="wp-form" style="display:flex;flex-direction:column;gap:12px">
           <div>
             <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:4px">Benutzername (Kleinbuchstaben, z. B. <code>team</code>)</label>
-            <input class="wp-inp" id="wp-user" type="text" autocomplete="username" placeholder="team (oder eigener Login in Kleinbuchstaben)" required>
+            <input class="wp-inp" id="wp-user" type="text" autocomplete="username" placeholder="team" required>
           </div>
           <div>
             <label style="display:block;font:800 13px Nunito,sans-serif;margin-bottom:4px">Passwort</label>
             <input class="wp-inp" id="wp-pass" type="password" autocomplete="current-password" placeholder="Team-Passwort" required>
           </div>
           ${err ? `<div style="background:#fae0d6;color:#8a2c10;padding:9px 12px;border-radius:10px;font:800 13px Nunito,sans-serif">${esc(err)}</div>` : ''}
-          <button type="submit" class="btn" style="width:100%;margin-top:4px">Auf Server einloggen</button>
+          <button type="submit" class="btn" id="wp-submit" style="width:100%;margin-top:4px">Auf Server einloggen</button>
         </form>
         <div style="text-align:center;margin-top:16px">
           <a href="index.html" style="color:#6c5238;font:800 13.5px Nunito,sans-serif;text-decoration:none">Zurück zur Dorf-Oberfläche</a>
@@ -99,14 +62,31 @@ function renderLogin(err = '') {
   `;
   root.querySelector('#wp-form').onsubmit = async e => {
     e.preventDefault();
-    const u = root.querySelector('#wp-user').value.trim().toLowerCase();
-    const p = root.querySelector('#wp-pass').value.trim().toLowerCase().replace(/!+$/, '');
-    const digest = await sha256(`phonia-wp:${u}:${p}`);
-    const hit = USER_HASHES[digest];
-    if (!hit) return renderLogin('Benutzername oder Passwort stimmt nicht.');
-    const sess = { token: digest, role: hit.role, page: 'overview', loginName: u };
-    localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
-    renderStudio(sess);
+    const base = await resolveApiBase();
+    if (!base) {
+      return renderLogin('Login ist nur direkt auf dem PHONIA Cloud-Server verfügbar (nicht auf statischem Webspace).');
+    }
+    const btn = root.querySelector('#wp-submit');
+    btn.disabled = true;
+    btn.textContent = 'Prüfe Zugang...';
+    const username = root.querySelector('#wp-user').value.trim().toLowerCase();
+    const password = root.querySelector('#wp-pass').value.trim();
+    try {
+      const r = await fetch(`${base}/api/team/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const res = await r.json().catch(() => ({}));
+      if (!r.ok || !res.token) {
+        return renderLogin(res.detail || 'Benutzername oder Passwort stimmt nicht.');
+      }
+      const sess = { token: res.token, role: res.role, page: 'overview', loginName: res.loginName };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+      renderStudio(sess);
+    } catch {
+      renderLogin('Server nicht erreichbar. Bitte Verbindung prüfen.');
+    }
   };
 }
 
@@ -124,10 +104,30 @@ async function renderStudio(sess) {
   }
 
   const authHeaders = (json = true) => {
-    const h = { 'X-Phonia-Token': sess.token, 'X-Phonia-Actor': sess.loginName };
+    const h = { 'X-Phonia-Token': sess.token };
     if (json) h['Content-Type'] = 'application/json';
     return h;
   };
+
+  async function fetchServerState() {
+    const base = await resolveApiBase();
+    if (!base) return { online: false, unauthorized: false, base: '', activityLog: [], uploads: [], endpointsPatch: {}, serverInfo: {}, health: {} };
+    try {
+      const [rState, rHealth] = await Promise.all([
+        fetch(`${base}/api/team/state`, { headers: authHeaders(false) }),
+        fetch(`${base}/api/health`).catch(() => null)
+      ]);
+      if (rState.status === 401) {
+        return { online: true, unauthorized: true, base };
+      }
+      if (!rState.ok) throw new Error('HTTP ' + rState.status);
+      const data = await rState.json();
+      const health = (rHealth && rHealth.ok) ? await rHealth.json() : {};
+      return { online: true, unauthorized: false, base, health, ...data };
+    } catch {
+      return { online: false, unauthorized: false, base, activityLog: [], uploads: [], endpointsPatch: {}, serverInfo: {}, health: {} };
+    }
+  }
 
   async function openDiffModal(revId, srvBase) {
     let modal = document.getElementById('wp-diff-modal');
@@ -141,7 +141,7 @@ async function renderStudio(sess) {
     modal.hidden = false;
     modal.innerHTML = `<div class="wp-diff-card"><strong>Lade Zeilenänderungen...</strong></div>`;
     try {
-      const r = await fetch(`${srvBase}/api/team/revisions/${encodeURIComponent(revId)}`);
+      const r = await fetch(`${srvBase}/api/team/revisions/${encodeURIComponent(revId)}`, { headers: authHeaders(false) });
       const d = await r.json();
       modal.innerHTML = `
         <div class="wp-diff-card">
@@ -175,10 +175,18 @@ async function renderStudio(sess) {
 
   async function draw() {
     invalidateSharedCache();
-    const [cfg, endpoints, srv] = await Promise.all([loadPhoniaConfig(), loadEndpoints(), fetchServerState()]);
+    const [cfg, srv] = await Promise.all([loadPhoniaConfig(), fetchServerState()]);
+    if (srv.unauthorized) {
+      localStorage.removeItem(SESSION_KEY);
+      return renderLogin('Sitzung abgelaufen — bitte neu anmelden.');
+    }
+
     const preset = getMockPreset();
-    const mods = endpoints.modules || {};
+    const mods = (srv.endpointsPatch && srv.endpointsPatch.modules) || {};
     const si = srv.serverInfo || {};
+    const hm = (srv.health && srv.health.modules) || {};
+    const phonLive = Boolean(hm.phoneme_analyses?.sprachanalyse_embedded || hm.phoneme_analyses?.proxy_url || mods.phoneme_analyses?.url);
+    const fotoLive = Boolean(hm.mouth_fotomodul?.proxy_url || mods.mouth_fotomodul?.url);
 
     const menus = [
       ['overview', '1. Übersicht & Änderungen'],
@@ -189,39 +197,39 @@ async function renderStudio(sess) {
 
     const serverBanner = srv.online
       ? `<div style="background:#dcefd1;color:#1c4510;padding:10px 14px;border-radius:12px;font:800 13px Nunito,sans-serif;margin-bottom:14px;border:1.5px solid #598744;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-           <span>Hetzner Cloud-Server aktiv (Python ${esc(si.python || '3.11')} · FFmpeg ${si.ffmpeg ? 'bereit' : 'aus'} · ${esc(si.diskFreeGb ?? '?')} GB frei) — alle Änderungen sind sofort auf dem Server live.</span>
+           <span>Hetzner Cloud-Server aktiv (Python ${esc(si.python || '3.11')} · FFmpeg ${si.ffmpeg ? 'bereit' : 'aus'} · ${esc(si.diskFreeGb ?? '?')} GB frei) — geschützte Sitzung aktiv.</span>
            <a class="wp-btn light" href="${esc(srv.base)}/api/team/export.zip?token=${encodeURIComponent(sess.token)}" style="padding:6px 11px;font-size:12px">Server-Backup (.zip) laden</a>
          </div>`
       : `<div style="background:#fae0d6;color:#7d2310;padding:10px 14px;border-radius:12px;font:800 13px Nunito,sans-serif;margin-bottom:14px">
-           Hetzner-Server nicht erreichbar. Bitte direkt über die Hetzner-HTTPS-Adresse öffnen.
+           Server nicht erreichbar. Bitte direkt über die HTTPS-Domain öffnen.
          </div>`;
 
     let body = '';
 
     if (page === 'overview') {
       const cards = [
-        ['1. Mühlrad (leicht)', 'Lautstärke im Zielring · 4 Graustufen-Zustände · 3 s füllen Mehlsack', 'muehle.html', 'Live im Browser'],
-        ['2. Brücke bauen (leicht)', 'Laute halten mit Biber im Bauhelm · Phase 1 Dauer, Phase 2 Lautnähe', 'bruecke.html', cfg.bruecke.usePhonemeScore ? 'Phase 2 aktiv' : 'Phase 1 aktiv'],
-        ['3. Ballonfahrt (leicht)', 'Tonhöhe in Halbtönen steuert Ballon in Bahn · unabhängig von Lautstärke', 'ballon.html', mods.prosody_ballon?.mode === 'backend_post' ? 'Live + /v1/prosody' : 'Live im Browser'],
-        ['4. Hüpfpfad (mittel)', '10 Wörter über Steine im Sumpf · Frosch · ehrliche 10er-Auswertung', 'huepfpfad.html', mods.phoneme_analyses?.url ? 'Externe URL' : 'Hetzner /v1/analyses'],
-        ['5. Satz-Puzzle (schwer)', '12 Puzzleteile auf Holztisch · max. 1 Fokuswort markiert', 'satzpuzzle.html', mods.phoneme_analyses?.url ? 'Externe URL' : 'Hetzner /v1/analyses'],
-        ['Fotomodul (Mundbild)', 'Video-Upload (MP4/MOV) -> Ergebnisvideo mit synchronisiertem Ampelfeedback', 'fotomodul.html', mods.mouth_fotomodul?.showInVillage !== false ? 'Im Dorf sichtbar' : 'Ausgeblendet']
+        ['1. Mühlrad (leicht)', 'Lautstärke (dBFS) im Zielring · 4 Graustufen-Zustände · 3 s füllen Mehlsack', 'muehle.html', 'Echt gemessen (Browser)', true],
+        ['2. Brücke bauen (leicht)', 'Laute halten mit Biber im Bauhelm · Phase 1 Dauer, Phase 2 Lautnähe', 'bruecke.html', cfg.bruecke.usePhonemeScore ? (phonLive ? 'Phase 2 · Live' : 'Phase 2 · Simulation') : 'Echt gemessen (Phase 1)', !cfg.bruecke.usePhonemeScore || phonLive],
+        ['3. Ballonfahrt (leicht)', 'Tonhöhe (F0 in Halbtönen) steuert Ballon in Bahn · unabhängig von Lautstärke', 'ballon.html', 'Echt gemessen (AudioWorklet + Pitchy)', true],
+        ['4. Hüpfpfad (mittel)', '10 Wörter über Steine im Sumpf · Frosch · ehrliche 10er-Auswertung', 'huepfpfad.html', phonLive ? 'Live: Phonemmodell aktiv' : 'Simulation (bereit für sprachanalyse)', phonLive],
+        ['5. Satz-Puzzle (schwer)', '12 Puzzleteile auf Holztisch · max. 1 Fokuswort markiert', 'satzpuzzle.html', phonLive ? 'Live: Phonemmodell aktiv' : 'Simulation (bereit für sprachanalyse)', phonLive],
+        ['Fotomodul (Mundbild)', 'Video-Upload (inkl. Kasse – Gasse) -> Ergebnisvideo & Ampelfeedback', 'fotomodul.html', fotoLive ? 'Live: Mundkinematik aktiv' : 'Simulation (bereit für SpeechAPI_v2)', fotoLive]
       ];
 
       body = `
         <div class="wp-card" style="margin-bottom:16px;background:#fff8eb;border:2px solid #e2c792">
-          <h3 style="margin-top:0">So arbeitet das Team direkt auf diesem Hetzner-Server</h3>
+          <h3 style="margin-top:0">So verbindet jedes Teilprojekt seinen Teil direkt hier im Browser</h3>
           <ul style="margin:6px 0 0;padding-left:18px;font:700 13.8px/1.55 Nunito,sans-serif;color:#3d2c1b">
-            <li><strong>Tab 2 (Dateien &amp; Code):</strong> Alle Frontend-Dateien (<code>web/*.html</code>, <code>web/js/*.js</code>, <code>phonia_config.json</code>) UND alle drei Python-Backend-Ordner (<code>backend/integrations/...</code>) lassen sich direkt im Browser bearbeiten, neu anlegen oder als <code>.zip</code> entpacken — ohne SSH und ohne Warten.</li>
-            <li><strong>Tab 3 (Modelle &amp; Schwellen):</strong> Externe Modell-URLs oder Bewertungsschwellen mit 1 Klick für alle umstellen.</li>
-            <li><strong>Unten im Änderungsprotokoll:</strong> Jede gespeicherte Änderung protokolliert automatisch Benutzername, Uhrzeit, geänderte Zeilen (<strong>Diff ansehen</strong>) und kann mit 1 Klick zurückgesetzt werden.</li>
+            <li><strong>Tab 2 (Dateien &amp; Code):</strong> Alle Frontend-Dateien (<code>web/</code>) und alle drei Python-Backend-Ordner (<code>backend/integrations/phoneme_analyses</code>, <code>prosody_ballon</code>, <code>mouth_fotomodul</code>) direkt im Browser bearbeiten oder als <code>.zip</code> hochladen &amp; entpacken.</li>
+            <li><strong>Tab 3 (Modelle &amp; Schwellen):</strong> Externe REST-URL eintragen oder Bewertungsschwellen für alle speichern.</li>
+            <li><strong>Ehrliche Anzeige:</strong> Solange ein Backend-Modell noch nicht eingehängt ist, kennzeichnet die App Ergebnisse transparent mit <em>Simulation</em>. Sobald das Modell aktiv ist, schaltet die Anzeige auf <em>Live</em>.</li>
           </ul>
         </div>
 
         <div class="wp-cards">
-          ${cards.map(([t, desc, href, tag]) => `
+          ${cards.map(([t, desc, href, tag, isReal]) => `
             <div class="wp-card">
-              <span class="wp-tag team">${esc(tag)}</span>
+              <span class="wp-tag ${isReal ? 'team' : 'own'}">${esc(tag)}</span>
               <h3 style="margin-top:8px">${esc(t)}</h3>
               <p>${esc(desc)}</p>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -267,7 +275,7 @@ async function renderStudio(sess) {
     } else if (page === 'editor') {
       if (srv.online) {
         try {
-          const rf = await fetch(`${srv.base}/api/team/files`);
+          const rf = await fetch(`${srv.base}/api/team/files`, { headers: authHeaders(false) });
           if (rf.ok) fileListCache = (await rf.json()).files || [];
         } catch {}
       }
@@ -278,7 +286,7 @@ async function renderStudio(sess) {
       let currentContent = '';
       if (srv.online && selectedPath) {
         try {
-          const rc = await fetch(`${srv.base}/api/team/files/read?path=${encodeURIComponent(selectedPath)}`);
+          const rc = await fetch(`${srv.base}/api/team/files/read?path=${encodeURIComponent(selectedPath)}`, { headers: authHeaders(false) });
           if (rc.ok) currentContent = (await rc.json()).content || '';
         } catch {}
       }
@@ -291,7 +299,7 @@ async function renderStudio(sess) {
           <div>
             <div class="wp-tree">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-                <strong style="font:800 13.5px Nunito,sans-serif">Dateien auf Hetzner</strong>
+                <strong style="font:800 13.5px Nunito,sans-serif">Dateien auf Server</strong>
                 <button type="button" class="wp-btn light" id="btn-new-file" style="padding:5px 9px;font-size:11.5px">+ Neue Datei</button>
               </div>
 
@@ -313,7 +321,7 @@ async function renderStudio(sess) {
             <div class="wp-card" style="margin-top:14px;padding:14px">
               <strong style="display:block;font:800 13.5px Nunito,sans-serif;margin-bottom:6px">Datei oder ZIP direkt in Server-Ordner laden</strong>
               <form id="up-form" style="display:flex;flex-direction:column;gap:8px">
-                <label style="font:800 12px Nunito,sans-serif">Zielordner auf Hetzner:
+                <label style="font:800 12px Nunito,sans-serif">Zielordner:
                   <select class="wp-inp" id="up-dir" style="margin-top:3px;padding:7px;font-size:12.5px">
                     <option value="backend/integrations/phoneme_analyses">backend/integrations/phoneme_analyses/</option>
                     <option value="backend/integrations/prosody_ballon">backend/integrations/prosody_ballon/</option>
@@ -321,7 +329,7 @@ async function renderStudio(sess) {
                     <option value="web/signs">web/signs/ (Gebärdenvideos .mp4)</option>
                     <option value="web/img">web/img/ (Bilder .jpg/.webp/.png)</option>
                     <option value="web/samples">web/samples/ (Audio .wav)</option>
-                    <option value="uploads">Allgemeiner Team-Speicher</option>
+                    <option value="uploads">Geschützter Team-Speicher</option>
                   </select>
                 </label>
                 <input class="wp-inp" id="up-file" type="file" required style="padding:7px;font-size:12px">
@@ -332,20 +340,27 @@ async function renderStudio(sess) {
                 <input class="wp-inp" id="up-note" type="text" placeholder="Kurzkommentar (optional)" style="padding:7px;font-size:12.5px">
                 <button type="submit" class="wp-btn">Auf Server hochladen</button>
               </form>
+              ${(srv.uploads && srv.uploads.length) ? `
+                <div style="margin-top:10px;display:flex;flex-direction:column;gap:5px">
+                  ${srv.uploads.slice(0, 6).map(u => `
+                    <a href="${esc(srv.base + u.downloadPath)}?token=${encodeURIComponent(sess.token)}" target="_blank" style="font:700 11.8px Nunito,sans-serif;color:#5a3c20;text-decoration:underline">${esc(u.originalName)} (${u.sizeKb} KB)</a>
+                  `).join('')}
+                </div>
+              ` : ''}
             </div>
           </div>
 
           <div class="wp-editor-box">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
               <div>
-                <code style="font:700 14.5px ui-monospace,Consolas,monospace;color:#ffcf7a" id="ed-path-lbl">${esc(selectedPath)}</code>
+                <code style="font:700 14.5px ui-monospace,Consolas,monospace;color:#ffcf7a">${esc(selectedPath)}</code>
                 <div style="font:700 12px Nunito,sans-serif;color:#cbb598;margin-top:2px">
-                  ${selectedPath.endsWith('.py') ? 'Python-Backend — wird beim Speichern auf Syntax geprüft und sofort per Hot-Reload aktiviert.' : 'Frontend-Datei — ist nach dem Speichern sofort unter der Server-URL live.'}
+                  ${selectedPath.endsWith('.py') ? 'Python-Backend — wird beim Speichern auf Syntax geprüft und sofort per Hot-Reload aktiviert.' : 'Frontend-Datei — ist nach dem Speichern sofort live.'}
                 </div>
               </div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
                 <input id="ed-note" type="text" placeholder="Änderungsnotiz (optional)" style="padding:7px 10px;border-radius:9px;border:1px solid rgba(255,235,205,.25);background:#2b211a;color:#fff;font:700 12.5px Nunito,sans-serif;width:200px">
-                <button type="button" class="wp-btn green" id="btn-save-file">Auf Server speichern &amp; live schalten</button>
+                <button type="button" class="wp-btn green" id="btn-save-file">Speichern &amp; live schalten</button>
               </div>
             </div>
             <textarea class="wp-code-area" id="ed-textarea" spellcheck="false"></textarea>
@@ -369,8 +384,8 @@ async function renderStudio(sess) {
           <div class="wp-card">
             <span class="wp-tag own">Modul 1 · POST /v1/analyses</span>
             <h3 style="margin-top:8px">Phoneme, GOP &amp; Ähnlichkeit</h3>
-            <p>Leer lassen = nutzt den Python-Code direkt auf diesem Hetzner-Server (<code>backend/integrations/phoneme_analyses/router.py</code>). Alternativ externe URL eintragen:</p>
-            <input class="wp-inp" id="m-phon-url" type="url" value="${esc(mPhon.url || '')}" placeholder="Leer = direkt auf Hetzner-Server" style="margin-bottom:10px">
+            <p>Leer = Python-Ordner direkt auf diesem Server (<code>backend/integrations/phoneme_analyses/</code>). Oder externe Backend-URL (Server leitet intern weiter):</p>
+            <input class="wp-inp" id="m-phon-url" type="url" value="${esc(mPhon.url || '')}" placeholder="Leer = direkt auf diesem Server" style="margin-bottom:10px">
             <button type="button" class="wp-btn green" id="save-phon">Für alle speichern</button>
           </div>
 
@@ -379,9 +394,9 @@ async function renderStudio(sess) {
             <h3 style="margin-top:8px">Ballonfahrt &amp; Prosodie</h3>
             <select class="wp-inp" id="m-pros-mode" style="margin-bottom:8px">
               <option value="browser_live" ${mPros.mode !== 'backend_post' ? 'selected' : ''}>Live im Browser (AudioWorklet + Pitchy)</option>
-              <option value="backend_post" ${mPros.mode === 'backend_post' ? 'selected' : ''}>Live + Flug-WAV an Hetzner /v1/prosody senden</option>
+              <option value="backend_post" ${mPros.mode === 'backend_post' ? 'selected' : ''}>Live + Flug-WAV an /v1/prosody senden</option>
             </select>
-            <input class="wp-inp" id="m-pros-url" type="url" value="${esc(mPros.url || '')}" placeholder="Leer = Praat/Python auf Hetzner-Server" style="margin-bottom:10px">
+            <input class="wp-inp" id="m-pros-url" type="url" value="${esc(mPros.url || '')}" placeholder="Leer = Praat/Python auf diesem Server" style="margin-bottom:10px">
             <button type="button" class="wp-btn green" id="save-pros">Für alle speichern</button>
           </div>
 
@@ -390,9 +405,9 @@ async function renderStudio(sess) {
             <h3 style="margin-top:8px">Fotomodul (Video &amp; Ampel)</h3>
             <label style="display:flex;align-items:center;gap:8px;font:800 13.5px Nunito,sans-serif;margin-bottom:8px">
               <input type="checkbox" id="m-foto-vis" ${mFoto.showInVillage !== false ? 'checked' : ''}>
-              Fotomodul im Dorf anzeigen
+              Fotomodul-Station im Dorf anzeigen
             </label>
-            <input class="wp-inp" id="m-foto-url" type="url" value="${esc(mFoto.url || '')}" placeholder="Leer = Python/FFmpeg auf Hetzner-Server" style="margin-bottom:10px">
+            <input class="wp-inp" id="m-foto-url" type="url" value="${esc(mFoto.url || '')}" placeholder="Leer = Python/FFmpeg auf diesem Server" style="margin-bottom:10px">
             <button type="button" class="wp-btn green" id="save-foto">Für alle speichern</button>
           </div>
         </div>
@@ -425,7 +440,7 @@ async function renderStudio(sess) {
             </div>
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
-            <button type="button" class="wp-btn green" id="c-save-shared">Für das gesamte Team auf Server speichern</button>
+            <button type="button" class="wp-btn green" id="c-save-shared">Für das gesamte Team speichern</button>
             <button type="button" class="wp-btn light" id="c-reset-shared">Auf Übergabe-Standard zurücksetzen</button>
           </div>
         </div>
@@ -455,7 +470,7 @@ async function renderStudio(sess) {
             <h3 style="margin-top:0">1. Test <code>POST /v1/analyses</code> (WAV)</h3>
             <input class="wp-inp" id="t1-text" type="text" value="Tasche" placeholder="Soll-Text (Wort oder Satz)" style="margin-bottom:8px">
             <input class="wp-inp" id="t1-file" type="file" accept="audio/*" style="margin-bottom:8px;padding:7px;font-size:12px">
-            <button type="button" class="wp-btn green" id="t1-run">Senden (leer = Beispiel tasche.wav)</button>
+            <button type="button" class="wp-btn green" id="t1-run">Senden (leer = tasche.wav)</button>
             <pre id="t1-out" style="background:#f3e7d0;padding:10px;border-radius:10px;font-size:11.8px;overflow:auto;max-height:200px;margin-top:10px">Bereit.</pre>
           </div>
 
@@ -468,22 +483,22 @@ async function renderStudio(sess) {
               <option value="flat">Halteton (flat)</option>
             </select>
             <input class="wp-inp" id="t2-file" type="file" accept="audio/*" style="margin-bottom:8px;padding:7px;font-size:12px">
-            <button type="button" class="wp-btn green" id="t2-run">Senden (leer = Beispiel morgen_frage.wav)</button>
+            <button type="button" class="wp-btn green" id="t2-run">Senden (leer = morgen_frage.wav)</button>
             <pre id="t2-out" style="background:#f3e7d0;padding:10px;border-radius:10px;font-size:11.8px;overflow:auto;max-height:200px;margin-top:10px">Bereit.</pre>
           </div>
 
           <div class="wp-card">
             <h3 style="margin-top:0">3. Test <code>POST /v1/fotomodul</code> (Video)</h3>
-            <input class="wp-inp" id="t3-text" type="text" value="Tür – Tier" placeholder="Soll-Text" style="margin-bottom:8px">
+            <input class="wp-inp" id="t3-text" type="text" value="Kasse – Gasse" placeholder="Soll-Text" style="margin-bottom:8px">
             <input class="wp-inp" id="t3-file" type="file" accept="video/*" style="margin-bottom:8px;padding:7px;font-size:12px">
-            <button type="button" class="wp-btn green" id="t3-run">Senden (leer = Beispiel kamera.mp4)</button>
+            <button type="button" class="wp-btn green" id="t3-run">Senden (leer = kamera.mp4)</button>
             <pre id="t3-out" style="background:#f3e7d0;padding:10px;border-radius:10px;font-size:11.8px;overflow:auto;max-height:200px;margin-top:10px">Bereit.</pre>
           </div>
         </div>
 
         <div class="wp-card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-            <h3 style="margin:0">Live Python-Server-Logs auf Hetzner (${logs.length})</h3>
+            <h3 style="margin:0">Live Python-Server-Logs (${logs.length})</h3>
             <button type="button" class="wp-btn light" id="btn-refresh-logs">Aktualisieren</button>
           </div>
           <pre style="background:#16120e;color:#f5ece0;padding:14px;border-radius:14px;font:500 12px/1.45 ui-monospace,Consolas,monospace;max-height:360px;overflow:auto">${
@@ -527,7 +542,10 @@ async function renderStudio(sess) {
     root.querySelectorAll('[data-nav]').forEach(b => {
       b.onclick = () => { page = b.dataset.nav; sess.page = page; localStorage.setItem(SESSION_KEY, JSON.stringify(sess)); draw(); };
     });
-    root.querySelector('#wp-logout').onclick = () => {
+    root.querySelector('#wp-logout').onclick = async () => {
+      if (srv.base) {
+        fetch(`${srv.base}/api/team/logout`, { method: 'POST', headers: authHeaders(false) }).catch(() => {});
+      }
       localStorage.removeItem(SESSION_KEY);
       renderLogin();
     };
@@ -536,7 +554,6 @@ async function renderStudio(sess) {
       b.onclick = () => openDiffModal(b.dataset.diff, srv.base);
     });
 
-    // Overview note
     const noteForm = root.querySelector('#note-form');
     if (noteForm) {
       noteForm.onsubmit = async e => {
@@ -551,7 +568,6 @@ async function renderStudio(sess) {
       };
     }
 
-    // Editor wiring
     root.querySelectorAll('[data-path]').forEach(b => {
       b.onclick = () => { selectedPath = b.dataset.path; draw(); };
     });
@@ -588,7 +604,7 @@ async function renderStudio(sess) {
         const res = await r.json().catch(() => ({}));
         if (!r.ok) {
           btnSaveFile.disabled = false;
-          btnSaveFile.textContent = 'Auf Server speichern & live schalten';
+          btnSaveFile.textContent = 'Speichern & live schalten';
           alert('Nicht gespeichert:\n' + (res.detail || 'HTTP ' + r.status));
           return;
         }
@@ -628,7 +644,6 @@ async function renderStudio(sess) {
       };
     }
 
-    // Settings wiring
     async function postSharedConfig(payload, msg) {
       const r = await fetch(`${srv.base}/api/team/config`, {
         method: 'POST',
@@ -646,7 +661,7 @@ async function renderStudio(sess) {
         const url = root.querySelector('#m-phon-url').value.trim();
         postSharedConfig({
           area: 'Phoneme (/v1/analyses)',
-          summary: url ? `Phonem-URL auf ${url} gesetzt` : 'Phonem-Modul läuft direkt auf Hetzner-Server',
+          summary: url ? `Phonem-Proxy auf ${url} gesetzt` : 'Phonem-Modul direkt auf Server aktiv',
           endpointsPatch: { modules: { phoneme_analyses: { enabled: true, url } } }
         }, 'Phonem-Modul für alle gespeichert.');
       };
@@ -658,7 +673,7 @@ async function renderStudio(sess) {
         const url = root.querySelector('#m-pros-url').value.trim();
         postSharedConfig({
           area: 'Ballon & Prosodie',
-          summary: `Ballonfahrt-Modus: ${mode}` + (url ? ` (${url})` : ' (Hetzner-Server)'),
+          summary: `Ballonfahrt-Modus: ${mode}` + (url ? ` (${url})` : ''),
           endpointsPatch: { modules: { prosody_ballon: { mode, url } } }
         }, 'Ballon-/Prosodie-Einstellung gespeichert.');
       };
@@ -670,7 +685,7 @@ async function renderStudio(sess) {
         const url = root.querySelector('#m-foto-url').value.trim();
         postSharedConfig({
           area: 'Fotomodul',
-          summary: `Fotomodul ${showInVillage ? 'im Dorf sichtbar' : 'ausgeblendet'}` + (url ? ` (${url})` : ' (Hetzner-Server)'),
+          summary: `Fotomodul ${showInVillage ? 'im Dorf sichtbar' : 'ausgeblendet'}` + (url ? ` (${url})` : ''),
           endpointsPatch: { modules: { mouth_fotomodul: { showInVillage, enabled: true, url } } }
         }, 'Fotomodul-Einstellung gespeichert.');
       };
@@ -685,7 +700,7 @@ async function renderStudio(sess) {
           area: 'Schwellenwerte',
           summary: `Schwellen (${sg}/${g}/${f}), Mühlrad (${minDbfs}..${maxDbfs} dBFS), Brücke P2=${usePhonemeScore}`,
           configPatch: { scoreLevels: { sehr_gut: sg, gut: g, fast: f }, muehlrad: { minDbfs, maxDbfs }, bruecke: { usePhonemeScore } }
-        }, 'Schwellenwerte für das gesamte Team auf Hetzner gespeichert.');
+        }, 'Schwellenwerte für das gesamte Team gespeichert.');
       };
     }
     const resetSharedC = root.querySelector('#c-reset-shared');
@@ -697,12 +712,11 @@ async function renderStudio(sess) {
       saveLocal.onclick = () => { setMockPreset(root.querySelector('#local-preset').value); notify('Lokaler Browser-Mock aktualisiert.'); };
     }
 
-    // Live Testers & Logs
     const t1 = root.querySelector('#t1-run');
     if (t1) {
       t1.onclick = async () => {
         const out = root.querySelector('#t1-out');
-        out.textContent = 'Läuft auf Hetzner...';
+        out.textContent = 'Läuft...';
         const t0 = performance.now();
         try {
           const blob = root.querySelector('#t1-file').files?.[0] || await (await fetch('samples/tasche.wav')).blob();
@@ -718,7 +732,7 @@ async function renderStudio(sess) {
     if (t2) {
       t2.onclick = async () => {
         const out = root.querySelector('#t2-out');
-        out.textContent = 'Läuft auf Hetzner...';
+        out.textContent = 'Läuft...';
         const t0 = performance.now();
         try {
           const blob = root.querySelector('#t2-file').files?.[0] || await (await fetch('samples/morgen_frage.wav')).blob();
@@ -736,13 +750,14 @@ async function renderStudio(sess) {
     if (t3) {
       t3.onclick = async () => {
         const out = root.querySelector('#t3-out');
-        out.textContent = 'Video wird auf Hetzner verarbeitet...';
+        out.textContent = 'Video wird verarbeitet...';
         const t0 = performance.now();
         try {
           const blob = root.querySelector('#t3-file').files?.[0] || await (await fetch('signs/kamera.mp4')).blob();
           const fd = new FormData();
           fd.append('video', blob, blob.name || 'kamera.mp4');
           fd.append('targetText', root.querySelector('#t3-text').value);
+          fd.append('exerciseId', 'kasse_gasse');
           const r = await fetch(`${srv.base}/v1/fotomodul`, { method: 'POST', body: fd });
           out.textContent = `HTTP ${r.status} (${Math.round(performance.now() - t0)} ms):\n` + JSON.stringify(await r.json(), null, 2);
         } catch (err) { out.textContent = 'Fehler: ' + err.message; }
@@ -757,7 +772,7 @@ async function renderStudio(sess) {
 
 try {
   const saved = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null');
-  if (saved && saved.token && USER_HASHES[saved.token]) renderStudio(saved);
+  if (saved && saved.token && saved.token.length >= 32) renderStudio(saved);
   else renderLogin();
 } catch {
   renderLogin();

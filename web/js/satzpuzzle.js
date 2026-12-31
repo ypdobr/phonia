@@ -246,6 +246,7 @@ async function finishRecording() {
     return;
   }
 
+  const simTag = res.mode === 'simulation' ? ' · Simulation' : '';
   const N = totalPieces();
   const lvl = scoreToLevel(res.score, cfg);
   PZ.shownPieces = computePuzzlePieces(res.score, PZ.shownPieces, cfg);
@@ -257,7 +258,7 @@ async function finishRecording() {
     renderBoard();
     add();
     emitAttemptResult({ exerciseId: 'satzpuzzle', itemId: s.id, attempt: PZ.attempt, level: lvl, score: res.score, skipped: false });
-    updateHeader('Puzzle vollständig!', 'ok', 'Sehr gut verständlich gesprochen — alle 12 Teile liegen!');
+    updateHeader('Puzzle vollständig!' + simTag, 'ok', 'Sehr gut verständlich gesprochen — alle 12 Teile liegen!');
     renderControls('next');
     return;
   }
@@ -272,7 +273,7 @@ async function finishRecording() {
     emitAttemptResult({ exerciseId: 'satzpuzzle', itemId: s.id, attempt: PZ.attempt, level: lvl, score: res.score, skipped: false });
     PZ.attempt += 1;
     renderBoard();
-    updateHeader(`${PZ.shownPieces} von ${N} Teilen liegen`, 'think', customHint);
+    updateHeader(`${PZ.shownPieces} von ${N} Teilen liegen${simTag}`, 'think', customHint);
     renderControls('ready');
     return;
   }
@@ -281,7 +282,7 @@ async function finishRecording() {
   emitAttemptResult({ exerciseId: 'satzpuzzle', itemId: s.id, attempt: PZ.attempt, level: lvl, score: res.score, skipped: true });
   PZ.palePieces = true;
   renderBoard();
-  updateHeader(`${PZ.shownPieces} erreicht · Bild ergänzt`, 'ok', 'Weiter geht’s! Die ergänzten Teile sind blass dargestellt.');
+  updateHeader(`${PZ.shownPieces} erreicht · Bild ergänzt${simTag}`, 'ok', 'Weiter geht’s! Die ergänzten Teile sind blass dargestellt.');
   renderControls('next');
 }
 

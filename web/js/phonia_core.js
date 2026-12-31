@@ -12,32 +12,32 @@ const CALIB_KEY = 'phonia.calib.v1';
 
 let BASE_CFG = null;
 let ENDPOINTS_CFG = null;
-let REMOTE_TEAM_STATE = null;
+let PUBLIC_RUNTIME = null;
 
-async function fetchRemoteTeamState(baseUrl) {
-  if (REMOTE_TEAM_STATE !== null) return REMOTE_TEAM_STATE;
+async function fetchPublicRuntime(baseUrl) {
+  if (PUBLIC_RUNTIME !== null) return PUBLIC_RUNTIME;
   const isStatic = !location.hostname || location.hostname.endsWith('.github.io') || location.protocol === 'file:';
   const base = (baseUrl || (!isStatic ? location.origin : '') || '').trim().replace(/\/+$/, '');
   if (!base) {
-    REMOTE_TEAM_STATE = {};
-    return REMOTE_TEAM_STATE;
+    PUBLIC_RUNTIME = {};
+    return PUBLIC_RUNTIME;
   }
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), 2200);
   try {
-    const r = await fetch(`${base}/api/team/state`, { signal: ctrl.signal });
+    const r = await fetch(`${base}/api/public-config`, { signal: ctrl.signal });
     clearTimeout(t);
-    REMOTE_TEAM_STATE = r.ok ? await r.json() : {};
+    PUBLIC_RUNTIME = r.ok ? await r.json() : {};
   } catch {
     clearTimeout(t);
-    REMOTE_TEAM_STATE = {};
+    PUBLIC_RUNTIME = {};
   }
-  return REMOTE_TEAM_STATE;
+  return PUBLIC_RUNTIME;
 }
 
 export function invalidateSharedCache() {
   ENDPOINTS_CFG = null;
-  REMOTE_TEAM_STATE = null;
+  PUBLIC_RUNTIME = null;
 }
 
 export async function loadEndpoints() {
@@ -46,9 +46,14 @@ export async function loadEndpoints() {
     try {
       raw = await (await fetch('config/endpoints.json')).json();
     } catch {}
-    const remote = await fetchRemoteTeamState(raw.backendBaseUrl);
-    if (remote && remote.endpointsPatch) {
-      deepMerge(raw, remote.endpointsPatch);
+    const pub = await fetchPublicRuntime(raw.backendBaseUrl);
+    if (pub && typeof pub.showFotomodul === 'boolean') {
+      raw.modules = raw.modules || {};
+      raw.modules.mouth_fotomodul = Object.assign({ enabled: true, path: '/v1/fotomodul' }, raw.modules.mouth_fotomodul, { showInVillage: pub.showFotomodul });
+    }
+    if (pub && pub.prosodyMode) {
+      raw.modules = raw.modules || {};
+      raw.modules.prosody_ballon = Object.assign({ path: '/v1/prosody' }, raw.modules.prosody_ballon, { mode: pub.prosodyMode });
     }
     ENDPOINTS_CFG = raw;
   }
@@ -60,10 +65,10 @@ export async function loadPhoniaConfig() {
     BASE_CFG = await (await fetch('js/phonia_config.json')).json();
   }
   const ep = await loadEndpoints();
-  const remote = await fetchRemoteTeamState(ep.backendBaseUrl);
+  const pub = await fetchPublicRuntime(ep.backendBaseUrl);
   const merged = structuredClone(BASE_CFG);
-  if (remote && remote.configPatch) {
-    deepMerge(merged, remote.configPatch);
+  if (pub && pub.configPatch) {
+    deepMerge(merged, pub.configPatch);
   }
   let ov = {};
   try { ov = JSON.parse(localStorage.getItem(OVERRIDE_KEY) || '{}'); } catch {}
@@ -152,12 +157,18 @@ export function getAttemptHistory() {
 }
 
 // Section 1 Privacy Notice helper: accurate wording depending on Browser vs Backend mode
-export function privacyNoticeText(cfg, usesBackendInExercise = false) {
-  const activeBackend = usesBackendInExercise && !cfg.useMock && Boolean(cfg.backendUrl || localStorage.getItem('phonia.api.gateway'));
+export function privacyNoticeText(cfg, usesBackendInExercise = false, endpoints = ENDPOINTS_CFG) {
+  let hasExplicitMockOv = false;
+  try {
+    const rawOv = JSON.parse(localStorage.getItem(OVERRIDE_KEY) || '{}');
+    hasExplicitMockOv = typeof rawOv.useMock === 'boolean';
+  } catch {}
+  const liveUrl = usesBackendInExercise ? resolveAnalysesUrl(endpoints, cfg, hasExplicitMockOv) : null;
+  const activeBackend = Boolean(liveUrl && getMockPreset() === 'auto');
   if (activeBackend) {
-    return 'Hinweis: Deine Aufnahme wird zur Lautauswertung an das Analyse-Backend gesendet.';
+    return 'Hinweis: Deine Aufnahme wird zur Auswertung an unseren PHONIA-Server (Deutschland) gesendet und nicht dauerhaft gespeichert.';
   }
-  return 'Deine Stimme wird direkt hier ausgewertet und bleibt auf diesem Gerät.';
+  return 'Deine Stimme wird direkt im Browser ausgewertet und bleibt auf diesem Gerät.';
 }
 
 // Inspect 16-bit WAV blob energy & clipping for realistic auto-mock feedback
@@ -337,6 +348,7 @@ async function runMockAnalysis(audioBlob, request, preset) {
   const { words, hint } = buildMockWords(request, score);
   return {
     requestId: reqId,
+    mode: 'simulation',
     status: 'ok',
     reliable: true,
     score,
@@ -370,7 +382,7 @@ export function friendlyErrorMessage(res) {
 
 // --- Calm, Ultra-Clean Accessibility & Team Shell (Section 3.2, Zero Emojis) ---
 export async function mountExerciseShell({ exerciseId, title, usesBackend = false, defaultSignVideoUrl = null, onConfigChange = null } = {}) {
-  const cfg = await loadPhoniaConfig();
+  const [cfg, endpoints] = await Promise.all([loadPhoniaConfig(), loadEndpoints()]);
   const hcInit = localStorage.getItem('phonia.hc') === '1';
   document.body.classList.toggle('hc-mode', hcInit);
 
@@ -460,7 +472,7 @@ export async function mountExerciseShell({ exerciseId, title, usesBackend = fals
   return {
     cfg,
     setSignVideo,
-    privacyText: () => privacyNoticeText(cfg, usesBackend),
+    privacyText: () => privacyNoticeText(cfg, usesBackend, ENDPOINTS_CFG || endpoints),
     refreshCfg: async () => {
       const updated = await loadPhoniaConfig();
       if (onConfigChange) onConfigChange(updated);

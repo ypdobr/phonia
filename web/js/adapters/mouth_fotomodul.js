@@ -1,7 +1,7 @@
-// Isolated Frontend Adapter 3: Fotomodul (Video-Upload -> Synchronized Result Video + Ampelfeedback)
+// Isolated Frontend Adapter 3: Fotomodul (Video-Upload + exerciseId -> Result Video + Ampelfeedback)
 // Pipeline contract:
-//   Input (multipart/form-data): `video` (MP4/MOV/WebM) + `targetText` (known word pair or sentence)
-//   Output (JSON): { mode, resultVideoUrl, summary, segments: [{ startSec, endSec, phoneme, word, status: "gruen"|"gelb"|"rot", mouthHint }] }
+//   Input (multipart/form-data): `video` (MP4/MOV/WebM) + `targetText` + `exerciseId`
+//   Output (JSON): { mode: "live_pipeline"|"simulation", resultVideoUrl, summary, segments: [...] }
 
 function isStaticPagesHost() {
   const h = (typeof location !== 'undefined' && location.hostname) || '';
@@ -25,12 +25,13 @@ export function resolveFotomodulUrl(endpoints) {
   return null;
 }
 
-export async function analyzeMouthVideo(endpoints, videoFileOrBlob, targetText) {
+export async function analyzeMouthVideo(endpoints, videoFileOrBlob, targetText, exerciseId = 'kasse_gasse') {
   const url = resolveFotomodulUrl(endpoints);
   if (url && videoFileOrBlob) {
     const fd = new FormData();
     fd.append('video', videoFileOrBlob, videoFileOrBlob?.name || 'aufnahme.mp4');
     fd.append('targetText', targetText || '');
+    fd.append('exerciseId', exerciseId || '');
     const resp = await fetch(url, { method: 'POST', body: fd });
     if (!resp.ok) throw new Error(`Fotomodul HTTP ${resp.status}`);
     const data = await resp.json();
@@ -40,27 +41,22 @@ export async function analyzeMouthVideo(endpoints, videoFileOrBlob, targetText) 
     return data;
   }
 
-  // Built-in simulation fallback when running pure static webspace without external backend URL
-  await new Promise(r => setTimeout(r, 650));
+  await new Promise(r => setTimeout(r, 550));
   const localUrl = videoFileOrBlob ? URL.createObjectURL(videoFileOrBlob) : null;
-  const words = String(targetText || 'Die müde Frau öffnet die grüne Tür.').trim().split(/\s+/).filter(Boolean).filter(w => w !== '–' && w !== '-');
-  const dur = 3.2;
+  const words = String(targetText || 'Kasse – Gasse').trim().split(/\s+/).filter(Boolean).filter(w => w !== '–' && w !== '-');
+  const dur = 3.0;
   const step = +(dur / Math.max(1, words.length)).toFixed(2);
   const segments = words.map((w, idx) => {
     const clean = w.replace(/[.,!?]/g, '');
     const hasRound = /[üöäÜÖÄ]|sch|Sch/.test(clean);
-    const status = hasRound && idx === words.length - 1 ? 'gelb' : (idx === 1 && hasRound ? 'rot' : 'gruen');
+    const status = idx === words.length - 1 ? 'gelb' : 'gruen';
     return {
       startSec: +(idx * step).toFixed(2),
       endSec: +((idx + 1) * step).toFixed(2),
       word: clean,
-      phoneme: hasRound ? 'yː / øː' : 'a / e',
+      phoneme: hasRound ? 'yː / øː' : 's / a',
       status,
-      mouthHint: status === 'gruen'
-        ? 'Mundöffnung und Lippenform passen zum Soll-Laut.'
-        : (status === 'gelb'
-          ? `Bei „${clean}“ Lippenrundung noch etwas deutlicher halten.`
-          : `Bei „${clean}“ fehlte die Lippenrundung nach vorn (Soll-Ist-Abweichung).`)
+      mouthHint: 'Simulation: Farben sind Testdaten bis der Mundkinematik-Dienst angebunden ist.'
     };
   });
 
@@ -68,7 +64,8 @@ export async function analyzeMouthVideo(endpoints, videoFileOrBlob, targetText) 
     mode: 'simulation',
     resultVideoUrl: localUrl,
     targetText,
-    summary: 'Simulationsvorschau aktiv (echten Endpunkt in config/endpoints.json unter mouth_fotomodul.url eintragen).',
+    exerciseId,
+    summary: 'Simulation aktiv (Farben sind Testdaten).',
     segments
   };
 }

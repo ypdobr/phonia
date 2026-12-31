@@ -153,6 +153,7 @@ def _map_sprachanalyse_output(req_id: str, raw: dict[str, Any], target_text: str
 
     return {
         "requestId": req_id,
+        "mode": "live",
         "status": "ok",
         "reliable": reliable,
         "score": overall,
@@ -174,6 +175,7 @@ def _baseline_acoustic_analysis(req_id: str, x: np.ndarray, sr: int, rms_db: flo
     reliable = True if target_type != "phoneme" else (len(x) >= int(sr * 0.45))
     return {
         "requestId": req_id,
+        "mode": "simulation",
         "status": "ok",
         "reliable": reliable,
         "score": base_score,

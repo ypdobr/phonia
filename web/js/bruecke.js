@@ -349,9 +349,10 @@ async function finishHoldSegment() {
     drawBridge();
     sparks.burst(plankCenterX, BRIDGE_Y, 26, { tint: 0xffdf9a });
 
-    const praise = finalQual === 'sehr_gut'
+    const simTag = res.mode === 'simulation' ? ' (Simulation)' : '';
+    const praise = (finalQual === 'sehr_gut'
       ? 'Verziertes Brückenteil sitzt fest!'
-      : (finalQual === 'gut' ? 'Stabiles Brückenteil eingebaut!' : 'Einfaches Brückenteil sitzt — weiter geht es!');
+      : (finalQual === 'gut' ? 'Stabiles Brückenteil eingebaut!' : 'Einfaches Brückenteil sitzt — weiter geht es!')) + simTag;
     $('#br-sub').textContent = res.hint?.text ? `${praise} (${res.hint.text})` : praise;
     bubble(finalQual === 'fast' ? 'Teil sitzt!' : 'Sehr schön!', praise);
   } else {

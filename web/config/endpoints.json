@@ -1,6 +1,6 @@
 {
-  "_comment": "ZENTRALE SCHALTZENTRALE: Direkt auf GitHub bearbeitbar. URLs eintragen und committen, um externe Backends live anzubinden.",
-  "backendBaseUrl": "https://phonia.167-233-124-251.sslip.io",
+  "_comment": "ZENTRALE SCHALTZENTRALE: Im Hetzner-Container werden alle /v1/*-Endpunkte automatisch über dieselbe Server-Domain bedient.",
+  "backendBaseUrl": "",
   "autoSameOriginBackend": true,
   "modules": {
     "phoneme_analyses": {
@@ -20,7 +20,7 @@
       "enabled": true,
       "url": "",
       "path": "/v1/fotomodul",
-      "description": "Fotomodul (Mundkinematik + Forced Alignment): Video-Upload -> synchronisiertes Ergebnisvideo mit Ampelfeedback"
+      "description": "Fotomodul (Mundkinematik + Forced Alignment): Video-Upload + exerciseId -> Ergebnisvideo mit Ampelfeedback"
     }
   }
 }

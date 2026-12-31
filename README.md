@@ -6,9 +6,9 @@ app_port: 7860
 
 # PHONIA · Selbstbedienungs-Architektur (Dorf-GUI & Modulare Analyse-Backends)
 
-- **Live-Oberfläche (GitHub Pages):** https://ypdobr.github.io/phonia/
-- **Direkt testen ohne Mikrofon (Beispielstimme):** https://ypdobr.github.io/phonia/?demo
-- **Team-Konfiguration & Mock-Steuerung:** https://ypdobr.github.io/phonia/team.html
+- **Live-App auf deutschem Cloud-Server (HTTPS):** https://phonia.a7e97cfb.nip.io/
+- **Direkt testen ohne Mikrofon (Beispielstimme):** https://phonia.a7e97cfb.nip.io/?demo
+- **Geschütztes Team-Studio & Server-Login:** https://phonia.a7e97cfb.nip.io/team.html
 - **Container-Image (automatisch gebaut bei jedem Push):** `ghcr.io/ypdobr/phonia:latest`
 
 ---
