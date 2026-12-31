@@ -188,6 +188,7 @@ SESSIONS_FILE = DATA_DIR / "sessions_v2.json"
 CUSTOM_AUTH_FILE = DATA_DIR / "custom_auth_v2.json"
 SURGE_SYNC_FILE = DATA_DIR / "surge_sync_v2.json"
 _surge_lock = threading.Lock()
+_surge_pending = threading.Event()
 
 INITIAL_ACTIVITY = [
     {
@@ -434,46 +435,52 @@ async def configure_surge_mirror(
     return {"status": "ok", "domain": cfg["domain"]}
 
 
-def _run_surge_sync_worker() -> None:
-    if not SURGE_SYNC_FILE.is_file() or not shutil.which("surge"):
+def _sync_surge_once() -> None:
+    cfg = json.loads(SURGE_SYNC_FILE.read_text(encoding="utf-8"))
+    domain, token, be_url = (str(cfg.get(k) or "") for k in ("domain", "token", "backendUrl"))
+    if not (domain and token and WEB_DIR.is_dir()):
         return
-    if not _surge_lock.acquire(blocking=False):
-        return
-    tmp_dir = None
     try:
-        cfg = json.loads(SURGE_SYNC_FILE.read_text(encoding="utf-8"))
-        domain = cfg.get("domain", "")
-        token = cfg.get("token", "")
-        be_url = cfg.get("backendUrl", "")
-        if not (domain and token and WEB_DIR.is_dir()):
-            return
-        tmp_dir = Path(tempfile.mkdtemp(prefix="phonia_surge_"))
-        stage_web = tmp_dir / "web"
-        shutil.copytree(WEB_DIR, stage_web)
-        ep_file = stage_web / "config" / "endpoints.json"
-        if ep_file.is_file() and be_url:
-            ep_data = json.loads(ep_file.read_text(encoding="utf-8"))
-            ep_data["backendBaseUrl"] = be_url
-            ep_file.write_text(json.dumps(ep_data, ensure_ascii=False, indent=2), encoding="utf-8")
-        res = subprocess.run(
-            ["surge", str(stage_web), domain, "--token", token],
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=90,
-            check=False,
-        )
-        if res.returncode == 0:
-            log_server_event("INFO", "domain-sync", f"Frontend automatisch mit https://{domain}/ synchronisiert.")
+        with tempfile.TemporaryDirectory(prefix="phonia_surge_", ignore_cleanup_errors=True) as tmp:
+            stage_web = Path(tmp) / "web"
+            shutil.copytree(WEB_DIR, stage_web)
+            ep_file = stage_web / "config" / "endpoints.json"
+            if ep_file.is_file() and be_url:
+                ep_data = json.loads(ep_file.read_text(encoding="utf-8"))
+                ep_data["backendBaseUrl"] = be_url
+                ep_file.write_text(json.dumps(ep_data, ensure_ascii=False, indent=2), encoding="utf-8")
+            res = subprocess.run(
+                ["surge", str(stage_web), domain, "--token", token],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=180,
+                check=False,
+            )
+        error = "" if res.returncode == 0 else (res.stdout or "").strip()[-300:] or f"Code {res.returncode}"
     except Exception as exc:
-        log_server_event("WARNING", "domain-sync", f"Domain-Sync Warnung: {exc}")
-    finally:
-        if tmp_dir:
-            shutil.rmtree(tmp_dir, ignore_errors=True)
-        _surge_lock.release()
+        error = str(exc)
+    if error:  # the access token must never show up in the log
+        log_server_event("WARNING", "domain-sync", f"https://{domain}/ nicht aktualisiert: {error.replace(token, '***')}")
+    else:
+        log_server_event("INFO", "domain-sync", f"https://{domain}/ zeigt jetzt den Stand des Servers.")
+
+
+def _run_surge_sync_worker() -> None:
+    """One upload at a time; a change saved during an upload goes out with the next round."""
+    while _surge_pending.is_set() and _surge_lock.acquire(blocking=False):
+        try:
+            _surge_pending.clear()
+            _sync_surge_once()
+        finally:
+            _surge_lock.release()
 
 
 def _trigger_surge_sync_async() -> None:
-    if SURGE_SYNC_FILE.is_file():
+    if SURGE_SYNC_FILE.is_file() and shutil.which("surge"):
+        _surge_pending.set()
         threading.Thread(target=_run_surge_sync_worker, daemon=True).start()
 
 
@@ -537,7 +544,8 @@ def restore_overlay_on_boot() -> None:
 with _state_lock:
     _save_state(_load_state())
 restore_overlay_on_boot()
-log_server_event("INFO", "server", "PHONIA Hetzner Server-Studio v9.3 bereit.")
+_trigger_surge_sync_async()  # a new version from GitHub reaches the public address too
+log_server_event("INFO", "server", "PHONIA Hetzner Server-Studio v9.5 bereit.")
 
 
 @router.get("/state")

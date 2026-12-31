@@ -239,7 +239,7 @@ async function renderStudio(sess) {
               <h3 style="margin-top:8px">${esc(t)}</h3>
               <p>${esc(desc)}</p>
               <div style="display:flex;gap:6px;flex-wrap:wrap">
-                <a class="wp-btn" href="${href}" target="_blank">App öffnen</a>
+                <a class="wp-btn" href="${esc(srv.base)}/${href}" target="_blank">App öffnen</a>
                 <button type="button" class="wp-btn light" data-jump="${esc(feCode)}">GUI-Code</button>
                 <button type="button" class="wp-btn light" data-jump="${esc(beCode)}">${beCode.endsWith('.py') ? 'Python-Code' : 'HTML-Code'}</button>
               </div>
@@ -362,7 +362,7 @@ async function renderStudio(sess) {
               <div>
                 <code style="font:700 14.5px ui-monospace,Consolas,monospace;color:#ffcf7a">${esc(selectedPath)}</code>
                 <div style="font:700 12px Nunito,sans-serif;color:#cbb598;margin-top:2px">
-                  ${selectedPath.endsWith('.py') ? 'Python-Backend — wird beim Speichern auf Syntax geprüft und sofort per Hot-Reload aktiviert.' : 'Frontend-Datei — ist nach dem Speichern sofort live.'}
+                  ${selectedPath.endsWith('.py') ? 'Python-Backend — wird beim Speichern auf Syntax geprüft und sofort per Hot-Reload aktiviert.' : srv.base === location.origin ? 'Frontend-Datei, nach dem Speichern sofort live.' : `Frontend-Datei, nach dem Speichern sofort auf dem Server live, auf ${esc(location.host)} kurz danach.`}
                 </div>
               </div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
@@ -536,7 +536,7 @@ async function renderStudio(sess) {
         <main class="wp-main">
           <div class="wp-top">
             <h1>${esc(menus.find(m => m[0] === page)?.[1] || 'Server-Studio')}</h1>
-            <a class="wp-btn light" href="index.html?demo" target="_blank">Dorf im Demo-Modus</a>
+            <a class="wp-btn light" href="${esc(srv.base)}/index.html?demo" target="_blank">Dorf im Demo-Modus</a>
           </div>
           ${flashMsg ? `<div style="background:${flashErr ? '#9e2c16' : '#2d5e1e'};color:#fff;padding:10px 14px;border-radius:12px;font:800 13.8px Nunito,sans-serif;margin-bottom:12px">${esc(flashMsg)}</div>` : ''}
           ${serverBanner}
