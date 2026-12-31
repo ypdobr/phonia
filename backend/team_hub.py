@@ -21,6 +21,7 @@ import os
 import re
 import secrets
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -184,6 +185,9 @@ for _d in (UPLOADS_DIR, OVERLAY_DIR, REVISIONS_DIR):
     _d.mkdir(parents=True, exist_ok=True)
 STATE_FILE = DATA_DIR / "team_state_v2.json"
 SESSIONS_FILE = DATA_DIR / "sessions_v2.json"
+CUSTOM_AUTH_FILE = DATA_DIR / "custom_auth_v2.json"
+SURGE_SYNC_FILE = DATA_DIR / "surge_sync_v2.json"
+_surge_lock = threading.Lock()
 
 INITIAL_ACTIVITY = [
     {
@@ -323,14 +327,23 @@ async def team_login(req: Request) -> dict[str, Any]:
     password = str(body.get("password") or "").strip()
 
     u_hash = hashlib.sha256(("phonia-user-v2:" + username).encode("utf-8")).hexdigest()
-    record = USER_VERIFIERS.get(u_hash)
+    active_table = USER_VERIFIERS
+    if CUSTOM_AUTH_FILE.is_file():
+        try:
+            custom_tbl = json.loads(CUSTOM_AUTH_FILE.read_text(encoding="utf-8"))
+            if isinstance(custom_tbl, dict) and custom_tbl:
+                active_table = custom_tbl
+        except Exception:
+            pass
+    record = active_table.get(u_hash)
 
     # Always run 600k PBKDF2 even on unknown username to prevent timing enumeration
     salt_bytes = bytes.fromhex(record["salt"]) if record else b"\x00" * 16
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt_bytes, PBKDF2_ITERATIONS)
-    expected = record["verifier"] if record else ("ff" * 32)
+    expected_list = record.get("verifiers") if (record and "verifiers" in record) else ([record["verifier"]] if record else ["ff" * 32])
+    matched = any(hmac.compare_digest(dk.hex(), exp) for exp in expected_list)
 
-    if not record or not hmac.compare_digest(dk.hex(), expected):
+    if not record or not matched:
         recent.append(now)
         _failed_logins[ip] = recent
         raise HTTPException(status_code=401, detail="Benutzername oder Passwort stimmt nicht.")
@@ -364,6 +377,104 @@ def team_logout(x_phonia_token: str | None = Header(default=None)) -> dict[str, 
                 del sessions[tok]
                 _save_sessions(sessions)
     return {"status": "ok"}
+
+
+@router.post("/set-password")
+async def set_server_only_password(
+    req: Request,
+    x_phonia_token: str | None = Header(default=None),
+) -> dict[str, Any]:
+    login_name, role = _require_session(x_phonia_token)
+    body = await req.json()
+    new_pw = str(body.get("newPassword") or "").strip()
+    if len(new_pw) < 6:
+        raise HTTPException(status_code=400, detail="Passwort muss mindestens 6 Zeichen lang sein.")
+
+    variants = list(dict.fromkeys([new_pw, new_pw.lower()]))
+    custom_tbl: dict[str, Any] = {}
+    for u_hash, base_rec in USER_VERIFIERS.items():
+        salt = secrets.token_bytes(16)
+        verifiers = [
+            hashlib.pbkdf2_hmac("sha256", v.encode("utf-8"), salt, PBKDF2_ITERATIONS).hex()
+            for v in variants
+        ]
+        custom_tbl[u_hash] = {
+            "role": base_rec["role"],
+            "salt": salt.hex(),
+            "verifiers": verifiers,
+        }
+
+    CUSTOM_AUTH_FILE.write_text(json.dumps(custom_tbl, ensure_ascii=False, indent=2), encoding="utf-8")
+    try:
+        os.chmod(CUSTOM_AUTH_FILE, 0o600)
+    except Exception:
+        pass
+    log_server_event("INFO", "auth", f"Server-Passwort aktualisiert durch {login_name} ({role}).")
+    return {"status": "ok", "accountsUpdated": len(custom_tbl)}
+
+
+@router.post("/configure-surge")
+async def configure_surge_mirror(
+    req: Request,
+    x_phonia_token: str | None = Header(default=None),
+) -> dict[str, Any]:
+    _require_session(x_phonia_token)
+    body = await req.json()
+    cfg = {
+        "domain": str(body.get("domain") or "").strip(),
+        "token": str(body.get("token") or "").strip(),
+        "backendUrl": str(body.get("backendUrl") or "").strip().rstrip("/"),
+    }
+    SURGE_SYNC_FILE.write_text(json.dumps(cfg, ensure_ascii=False), encoding="utf-8")
+    try:
+        os.chmod(SURGE_SYNC_FILE, 0o600)
+    except Exception:
+        pass
+    _trigger_surge_sync_async()
+    return {"status": "ok", "domain": cfg["domain"]}
+
+
+def _run_surge_sync_worker() -> None:
+    if not SURGE_SYNC_FILE.is_file() or not shutil.which("surge"):
+        return
+    if not _surge_lock.acquire(blocking=False):
+        return
+    tmp_dir = None
+    try:
+        cfg = json.loads(SURGE_SYNC_FILE.read_text(encoding="utf-8"))
+        domain = cfg.get("domain", "")
+        token = cfg.get("token", "")
+        be_url = cfg.get("backendUrl", "")
+        if not (domain and token and WEB_DIR.is_dir()):
+            return
+        tmp_dir = Path(tempfile.mkdtemp(prefix="phonia_surge_"))
+        stage_web = tmp_dir / "web"
+        shutil.copytree(WEB_DIR, stage_web)
+        ep_file = stage_web / "config" / "endpoints.json"
+        if ep_file.is_file() and be_url:
+            ep_data = json.loads(ep_file.read_text(encoding="utf-8"))
+            ep_data["backendBaseUrl"] = be_url
+            ep_file.write_text(json.dumps(ep_data, ensure_ascii=False, indent=2), encoding="utf-8")
+        res = subprocess.run(
+            ["surge", str(stage_web), domain, "--token", token],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=90,
+            check=False,
+        )
+        if res.returncode == 0:
+            log_server_event("INFO", "domain-sync", f"Frontend automatisch mit https://{domain}/ synchronisiert.")
+    except Exception as exc:
+        log_server_event("WARNING", "domain-sync", f"Domain-Sync Warnung: {exc}")
+    finally:
+        if tmp_dir:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+        _surge_lock.release()
+
+
+def _trigger_surge_sync_async() -> None:
+    if SURGE_SYNC_FILE.is_file():
+        threading.Thread(target=_run_surge_sync_worker, daemon=True).start()
 
 
 def _validate_workspace_path(rel_path: str, for_write: bool = False) -> tuple[str, Path]:
@@ -534,6 +645,8 @@ async def write_workspace_file(
     overlay_target.write_text(new_content, encoding="utf-8", newline="\n")
 
     reload_msg = _hot_reload_if_python(norm)
+    if norm.startswith("web/"):
+        _trigger_surge_sync_async()
 
     actor_label = f"{login_name} ({role})"
     rev_id = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:6]
@@ -612,6 +725,8 @@ def revert_revision(
     overlay_target.parent.mkdir(parents=True, exist_ok=True)
     overlay_target.write_text(prev, encoding="utf-8", newline="\n")
     _hot_reload_if_python(norm)
+    if norm.startswith("web/"):
+        _trigger_surge_sync_async()
 
     actor_label = f"{login_name} ({role})"
     with _state_lock:
@@ -766,6 +881,8 @@ async def upload_module_artifact(
             if rel_chk.endswith(".py"):
                 _hot_reload_if_python(rel_chk)
             deployed_into = rel_chk
+        if ws_rel_dir.startswith("web/"):
+            _trigger_surge_sync_async()
 
     entry = {
         "filename": stored_name,

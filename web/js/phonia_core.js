@@ -16,7 +16,8 @@ let PUBLIC_RUNTIME = null;
 
 async function fetchPublicRuntime(baseUrl) {
   if (PUBLIC_RUNTIME !== null) return PUBLIC_RUNTIME;
-  const isStatic = !location.hostname || location.hostname.endsWith('.github.io') || location.protocol === 'file:';
+  const h = location.hostname || '';
+  const isStatic = !h || h.endsWith('.github.io') || h.endsWith('.pages.dev') || h.endsWith('.surge.sh') || location.protocol === 'file:';
   const base = (baseUrl || (!isStatic ? location.origin : '') || '').trim().replace(/\/+$/, '');
   if (!base) {
     PUBLIC_RUNTIME = {};

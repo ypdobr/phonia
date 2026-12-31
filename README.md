@@ -6,9 +6,9 @@ app_port: 7860
 
 # PHONIA · Selbstbedienungs-Architektur (Dorf-GUI & Modulare Analyse-Backends)
 
-- **Live-App auf deutschem Cloud-Server (HTTPS):** https://phonia.a7e97cfb.nip.io/
-- **Direkt testen ohne Mikrofon (Beispielstimme):** https://phonia.a7e97cfb.nip.io/?demo
-- **Geschütztes Team-Studio & Server-Login:** https://phonia.a7e97cfb.nip.io/team.html
+- **Live-App (HTTPS):** https://phonia.surge.sh/
+- **Direkt testen ohne Mikrofon (Beispielstimme):** https://phonia.surge.sh/?demo
+- **Geschütztes Team-Studio & Server-Login:** https://phonia.surge.sh/team.html
 - **Container-Image (automatisch gebaut bei jedem Push):** `ghcr.io/ypdobr/phonia:latest`
 
 ---

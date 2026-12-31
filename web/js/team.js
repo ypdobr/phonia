@@ -16,10 +16,12 @@ const SESSION_KEY = 'phonia.team.session.v9';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 async function resolveApiBase() {
-  const isStatic = !location.hostname || location.hostname.endsWith('.github.io') || location.protocol === 'file:';
-  if (!isStatic) return location.origin.replace(/\/+$/, '');
   const ep = await loadEndpoints();
-  return (ep.backendBaseUrl || '').trim().replace(/\/+$/, '');
+  const configured = (ep.backendBaseUrl || '').trim().replace(/\/+$/, '');
+  if (configured) return configured;
+  const h = location.hostname || '';
+  const isStatic = !h || h.endsWith('.github.io') || h.endsWith('.pages.dev') || h.endsWith('.surge.sh') || location.protocol === 'file:';
+  return isStatic ? '' : location.origin.replace(/\/+$/, '');
 }
 
 function fmtTime(iso) {
@@ -212,12 +214,12 @@ async function renderStudio(sess) {
 
     if (page === 'overview') {
       const cards = [
-        ['1. Mühlrad (leicht)', 'Lautstärke (dBFS) im Zielring · 4 Graustufen-Zustände · 3 s füllen Mehlsack', 'muehle.html', 'Echt gemessen (Browser)', true],
-        ['2. Brücke bauen (leicht)', 'Laute halten mit Biber im Bauhelm · Phase 1 Dauer, Phase 2 Lautnähe', 'bruecke.html', cfg.bruecke.usePhonemeScore ? (phonLive ? 'Phase 2 · Live' : 'Phase 2 · Simulation') : 'Echt gemessen (Phase 1)', !cfg.bruecke.usePhonemeScore || phonLive],
-        ['3. Ballonfahrt (leicht)', 'Tonhöhe (F0 in Halbtönen) steuert Ballon in Bahn · unabhängig von Lautstärke', 'ballon.html', 'Echt gemessen (AudioWorklet + Pitchy)', true],
-        ['4. Hüpfpfad (mittel)', '10 Wörter über Steine im Sumpf · Frosch · ehrliche 10er-Auswertung', 'huepfpfad.html', phonTag, phonLive],
-        ['5. Satz-Puzzle (schwer)', '12 Puzzleteile auf Holztisch · max. 1 Fokuswort markiert', 'satzpuzzle.html', phonTag, phonLive],
-        ['Fotomodul (Mundbild)', 'Video-Upload (inkl. Kasse – Gasse) -> Ergebnisvideo & Ampelfeedback', 'fotomodul.html', fotoLive ? 'Live: Mundkinematik aktiv' : 'Simulation (bereit für SpeechAPI_v2)', fotoLive]
+        ['1. Mühlrad (leicht)', 'Lautstärke (dBFS) im Zielring · 4 Graustufen-Zustände · 3 s füllen Mehlsack', 'muehle.html', 'Echt gemessen (Browser)', true, 'web/js/muehle.js', 'web/muehle.html'],
+        ['2. Brücke bauen (leicht)', 'Laute halten mit Biber im Bauhelm · Phase 1 Dauer, Phase 2 Lautnähe', 'bruecke.html', cfg.bruecke.usePhonemeScore ? (phonLive ? 'Phase 2 · Live' : 'Phase 2 · Simulation') : 'Echt gemessen (Phase 1)', !cfg.bruecke.usePhonemeScore || phonLive, 'web/js/bruecke.js', 'backend/integrations/phoneme_analyses/router.py'],
+        ['3. Ballonfahrt (leicht)', 'Tonhöhe (F0 in Halbtönen) steuert Ballon in Bahn · unabhängig von Lautstärke', 'ballon.html', 'Echt gemessen (AudioWorklet + Pitchy)', true, 'web/js/ballon.js', 'backend/integrations/prosody_ballon/router.py'],
+        ['4. Hüpfpfad (mittel)', '10 Wörter über Steine im Sumpf · Frosch · ehrliche 10er-Auswertung', 'huepfpfad.html', phonTag, phonLive, 'web/js/huepfpfad.js', 'backend/integrations/phoneme_analyses/router.py'],
+        ['5. Satz-Puzzle (schwer)', '12 Puzzleteile auf Holztisch · max. 1 Fokuswort markiert', 'satzpuzzle.html', phonTag, phonLive, 'web/js/satzpuzzle.js', 'backend/integrations/phoneme_analyses/router.py'],
+        ['Fotomodul (Mundbild)', 'Video-Upload (inkl. Kasse – Gasse) -> Ergebnisvideo & Ampelfeedback', 'fotomodul.html', fotoLive ? 'Live: Mundkinematik aktiv' : 'Simulation (bereit für SpeechAPI_v2)', fotoLive, 'web/js/fotomodul.js', 'backend/integrations/mouth_fotomodul/router.py']
       ];
 
       body = `
@@ -231,14 +233,15 @@ async function renderStudio(sess) {
         </div>
 
         <div class="wp-cards">
-          ${cards.map(([t, desc, href, tag, isReal]) => `
+          ${cards.map(([t, desc, href, tag, isReal, feCode, beCode]) => `
             <div class="wp-card">
               <span class="wp-tag ${isReal ? 'team' : 'own'}">${esc(tag)}</span>
               <h3 style="margin-top:8px">${esc(t)}</h3>
               <p>${esc(desc)}</p>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <a class="wp-btn" href="${href}" target="_blank">Öffnen</a>
-                <a class="wp-btn light" href="${href}?demo" target="_blank">Demo (ohne Mikro)</a>
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <a class="wp-btn" href="${href}" target="_blank">App öffnen</a>
+                <button type="button" class="wp-btn light" data-jump="${esc(feCode)}">GUI-Code</button>
+                <button type="button" class="wp-btn light" data-jump="${esc(beCode)}">${beCode.endsWith('.py') ? 'Python-Code' : 'HTML-Code'}</button>
               </div>
             </div>
           `).join('')}
@@ -363,8 +366,9 @@ async function renderStudio(sess) {
                 </div>
               </div>
               <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-                <input id="ed-note" type="text" placeholder="Änderungsnotiz (optional)" style="padding:7px 10px;border-radius:9px;border:1px solid rgba(255,235,205,.25);background:#2b211a;color:#fff;font:700 12.5px Nunito,sans-serif;width:200px">
+                <input id="ed-note" type="text" placeholder="Änderungsnotiz (optional)" style="padding:7px 10px;border-radius:9px;border:1px solid rgba(255,235,205,.25);background:#2b211a;color:#fff;font:700 12.5px Nunito,sans-serif;width:190px">
                 <button type="button" class="wp-btn green" id="btn-save-file">Speichern &amp; live schalten</button>
+                <button type="button" class="wp-btn light" id="btn-go-tester">Live testen</button>
               </div>
             </div>
             <textarea class="wp-code-area" id="ed-textarea" spellcheck="false"></textarea>
@@ -557,6 +561,24 @@ async function renderStudio(sess) {
     root.querySelectorAll('[data-diff]').forEach(b => {
       b.onclick = () => openDiffModal(b.dataset.diff, srv.base);
     });
+    root.querySelectorAll('[data-jump]').forEach(b => {
+      b.onclick = () => {
+        selectedPath = b.dataset.jump;
+        page = 'editor';
+        sess.page = 'editor';
+        localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+        draw();
+      };
+    });
+    const btnGoTester = root.querySelector('#btn-go-tester');
+    if (btnGoTester) {
+      btnGoTester.onclick = () => {
+        page = 'tester';
+        sess.page = 'tester';
+        localStorage.setItem(SESSION_KEY, JSON.stringify(sess));
+        draw();
+      };
+    }
 
     const noteForm = root.querySelector('#note-form');
     if (noteForm) {

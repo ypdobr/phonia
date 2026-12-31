@@ -5,7 +5,7 @@
 
 function isStaticPagesHost() {
   const h = (typeof location !== 'undefined' && location.hostname) || '';
-  return !h || h.endsWith('.github.io') || h.endsWith('.pages.dev') || location.protocol === 'file:';
+  return !h || h.endsWith('.github.io') || h.endsWith('.pages.dev') || h.endsWith('.surge.sh') || location.protocol === 'file:';
 }
 
 export function resolveAnalysesUrl(endpoints, cfg, hasExplicitLocalMockOverride = false) {

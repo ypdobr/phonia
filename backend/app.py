@@ -41,7 +41,7 @@ for ext, mime in (
 ROOT_DIR = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT_DIR / "web"
 
-app = FastAPI(title="PHONIA Hetzner Server & Team-Studio", version="9.3")
+app = FastAPI(title="PHONIA Hetzner Server & Team-Studio", version="9.4")
 app.add_middleware(
     CORSMiddleware,
     allow_origins=["*"],
@@ -94,7 +94,7 @@ def public_runtime_config() -> dict:
 def health() -> dict:
     return {
         "status": "ok",
-        "version": "9.3",
+        "version": "9.4",
         "web_mounted": WEB_DIR.is_dir(),
         "modules": {
             "phoneme_analyses": phoneme_status(),

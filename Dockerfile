@@ -10,6 +10,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libsndfile1 \
     git \
     espeak-ng \
+    nodejs \
+    npm \
+    && npm install -g surge \
+    && npm cache clean --force \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd -m -u 1000 appuser
